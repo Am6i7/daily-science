@@ -1,4 +1,4 @@
-import os, json, random, subprocess, asyncio, pathlib, requests
+import os, json, random, subprocess, asyncio, pathlib, requests, re
 from google import genai
 import edge_tts
 from google.oauth2.credentials import Credentials
@@ -68,7 +68,7 @@ for i, sc in enumerate(d["scenes"]):
         "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,format=yuv420p",
         "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast",
         "-c:a", "aac", "-ar", "44100", str(o)])
-    words = sc["narration"].split()
+        words = re.sub(r"[\u064B-\u0652\u0670]", "", sc["narration"]).split()
     n = max(1, len(words) // 6 + (1 if len(words) % 6 else 0))
     chunks = [" ".join(words[k::n]) for k in range(0)]
     size = max(1, -(-len(words) // n))
@@ -106,6 +106,7 @@ body = {
         "tags": d.get("tags", [])[:15],
         "categoryId": "27",
         "defaultLanguage": "ar",
+        "defaultAudioLanguage": "ar",
     },
     "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
 }
