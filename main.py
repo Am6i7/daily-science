@@ -1,4 +1,4 @@
-import os, json, random, subprocess, asyncio, pathlib, requests, re
+import os, json, random, subprocess, asyncio, pathlib, requests, re, time
 from google import genai
 import edge_tts
 from google.oauth2.credentials import Credentials
@@ -24,12 +24,23 @@ def dur(p):
 
 
 client = genai.Client(api_key=os.environ["GEMINIAPIKEY"])
-r = client.models.generate_content(
-    model=os.environ.get("GEMINIMODEL") or "gemini-2.5-flash",
-    contents=PROMPT,
-    config={"response_mime_type": "application/json"},
-)
-d = json.loads(r.text)
+models = [os.environ.get("GEMINIMODEL") or "gemini-2.5-flash", "gemini-2.5-flash"]
+d = None
+for attempt in range(6):
+    m = models[attempt % len(models)]
+    try:
+        r = client.models.generate_content(
+            model=m,
+            contents=PROMPT,
+            config={"response_mime_type": "application/json"},
+        )
+        d = json.loads(r.text)
+        break
+    except Exception as e:
+        print("Gemini attempt", attempt + 1, m, "failed:", e)
+        time.sleep(20 * (attempt + 1))
+if d is None:
+    raise RuntimeError("Gemini failed after 6 attempts")
 
 
 def pixabay(q, out):
@@ -70,7 +81,6 @@ for i, sc in enumerate(d["scenes"]):
         "-c:a", "aac", "-ar", "44100", str(o)])
     words = re.sub(r"[\u064B-\u0652\u0670]", "", sc["narration"]).split()
     n = max(1, len(words) // 6 + (1 if len(words) % 6 else 0))
-    chunks = [" ".join(words[k::n]) for k in range(0)]
     size = max(1, -(-len(words) // n))
     chunks = [" ".join(words[k:k + size]) for k in range(0, len(words), size)]
     step = L / len(chunks)
