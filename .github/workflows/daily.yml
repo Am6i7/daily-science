@@ -1,7 +1,7 @@
 name: daily-video
 on:
   schedule:
-    - cron: "0 15 * * *"
+    - cron: '17 9 * * *'
   workflow_dispatch:
 permissions:
   contents: write
