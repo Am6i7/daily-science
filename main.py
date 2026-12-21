@@ -24,23 +24,50 @@ def dur(p):
 
 
 client = genai.Client(api_key=os.environ["GEMINIAPIKEY"])
-models = [os.environ.get("GEMINIMODEL") or "gemini-2.5-flash", "gemini-2.5-flash"]
-d = None
-for attempt in range(6):
-    m = models[attempt % len(models)]
+
+
+def candidate_models():
+    first = os.environ.get("GEMINIMODEL") or "gemini-3.5-flash-lite"
+    names = [first]
+    bad = ("image", "tts", "embedding", "live", "audio", "vision", "robotics", "computer", "imagen", "veo", "aqa", "thinking-exp")
     try:
-        r = client.models.generate_content(
-            model=m,
-            contents=PROMPT,
-            config={"response_mime_type": "application/json"},
-        )
-        d = json.loads(r.text)
-        break
+        for mo in client.models.list():
+            n = mo.name.replace("models/", "")
+            acts = getattr(mo, "supported_actions", None) or []
+            if "generateContent" in acts and n.startswith("gemini") and not any(b in n for b in bad):
+                names.append(n)
     except Exception as e:
-        print("Gemini attempt", attempt + 1, m, "failed:", e)
-        time.sleep(20 * (attempt + 1))
+        print("list models failed:", e)
+    seen, out = set(), []
+    for n in sorted(names[1:], key=lambda x: (("flash" not in x), ("lite" not in x), x)):
+        if n not in seen and n != first:
+            seen.add(n)
+            out.append(n)
+    return [first] + out[:8]
+
+
+d = None
+cands = candidate_models()
+print("models to try:", cands)
+for rnd in range(4):
+    for m in cands:
+        try:
+            r = client.models.generate_content(
+                model=m,
+                contents=PROMPT,
+                config={"response_mime_type": "application/json"},
+            )
+            d = json.loads(r.text)
+            print("OK with", m)
+            break
+        except Exception as e:
+            print("round", rnd + 1, m, "failed:", str(e)[:150])
+            time.sleep(10)
+    if d is not None:
+        break
+    time.sleep(60 * (rnd + 1))
 if d is None:
-    raise RuntimeError("Gemini failed after 6 attempts")
+    raise RuntimeError("Gemini failed on all models")
 
 
 def pixabay(q, out):
