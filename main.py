@@ -8,6 +8,10 @@ from googleapiclient.http import MediaFileUpload
 VOICE = "ar-SA-HamedNeural"
 W = pathlib.Path("work")
 W.mkdir(exist_ok=True)
+LONG = W / "long"
+
+LONG_STYLE = "FontName=Noto Naskh Arabic,FontSize=20,PrimaryColour=&HFFFFFF&,OutlineColour=&H000000&,Outline=2,Alignment=2,MarginV=40"
+SHORT_STYLE = "FontName=Noto Naskh Arabic,FontSize=13,PrimaryColour=&HFFFFFF&,OutlineColour=&H000000&,Outline=2,Bold=1,Alignment=2,MarginV=75"
 
 hist = json.load(open("topics.json", encoding="utf-8")) if os.path.exists("topics.json") else []
 PROMPT = open("prompt.txt", encoding="utf-8").read().replace("HISTORY", " | ".join(hist[-80:]))
@@ -96,42 +100,44 @@ def ts(s):
     return f"{h:02d}:{m:02d}:{x:06.3f}".replace(".", ",")
 
 
-srt, t0, parts = [], 0.0, []
-for i, sc in enumerate(d["scenes"]):
-    a, c, o = W / f"a{i}.mp3", W / f"c{i}.mp4", W / f"s{i}.mp4"
-    aw = W / f"a{i}.wav"
-    asyncio.run(tts(sc["narration"], a))
-    pixabay(sc["visual_query_en"], c)
-    sh(["ffmpeg", "-y", "-i", str(a), "-ar", "44100", "-ac", "1", str(aw)])
-    L = dur(aw) + 0.7
-    sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-i", str(aw), "-t", f"{L:.2f}",
-        "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,format=yuv420p",
-        "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast",
-        "-c:a", "aac", "-ar", "44100", str(o)])
-    words = re.sub(r"[\u064B-\u0652\u0670]", "", sc["narration"]).split()
-    n = max(1, len(words) // 6 + (1 if len(words) % 6 else 0))
-    size = max(1, -(-len(words) // n))
-    chunks = [" ".join(words[k:k + size]) for k in range(0, len(words), size)]
-    step = L / len(chunks)
-    for k, ch in enumerate(chunks):
-        srt.append(f"{len(srt) + 1}\n{ts(t0 + k * step)} --> {ts(t0 + (k + 1) * step)}\n{ch}\n")
-    t0 += L
-    parts.append(f"file '{o.name}'")
-
-(W / "list.txt").write_text("\n".join(parts))
-(W / "subs.srt").write_text("\n".join(srt), encoding="utf-8")
-sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(W / "list.txt"), "-c", "copy", str(W / "full.mp4")])
-
-style = "FontName=Noto Naskh Arabic,FontSize=20,PrimaryColour=&HFFFFFF&,OutlineColour=&H000000&,Outline=2,Alignment=2,MarginV=40"
-vf = f"subtitles={W}/subs.srt:force_style='{style}'"
-if os.path.exists("music.mp3"):
-    cmd = ["ffmpeg", "-y", "-i", str(W / "full.mp4"), "-stream_loop", "-1", "-i", "music.mp3",
-           "-filter_complex", f"[0:v]{vf}[v];[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first[a]",
-           "-map", "[v]", "-map", "[a]"]
-else:
-    cmd = ["ffmpeg", "-y", "-i", str(W / "full.mp4"), "-vf", vf]
-cmd += ["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "final.mp4"]
-sh(cmd)
+def build_video(scenes, tag, w, h, style, per_chunk):
+    D = W / tag
+    D.mkdir(exist_ok=True)
+    srt, t0, parts = [], 0.0, []
+    for i, sc in enumerate(scenes):
+        a, c, o = D / f"a{i}.mp3", D / f"c{i}.mp4", D / f"s{i}.mp4"
+        aw = D / f"a{i}.wav"
+        asyncio.run(tts(sc["narration"], a))
+        pixabay(sc["visual_query_en"], c)
+        sh(["ffmpeg", "-y", "-i", str(a), "-ar", "44100", "-ac", "1", str(aw)])
+        L = dur(aw) + 0.7
+        sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-i", str(aw), "-t", f"{L:.2f}",
+            "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps=30,format=yuv420p",
+            "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast",
+            "-c:a", "aac", "-ar", "44100", str(o)])
+        words = re.sub(r"[\u064B-\u0652\u0670]", "", sc["narration"]).split()
+        n = max(1, len(words) // per_chunk + (1 if len(words) % per_chunk else 0))
+        size = max(1, -(-len(words) // n))
+        chunks = [" ".join(words[k:k + size]) for k in range(0, len(words), size)]
+        step = L / len(chunks)
+        for k, ch in enumerate(chunks):
+            srt.append(f"{len(srt) + 1}\n{ts(t0 + k * step)} --> {ts(t0 + (k + 1) * step)}\n{ch}\n")
+        t0 += L
+        parts.append(f"file '{o.name}'")
+    (D / "list.txt").write_text("\n".join(parts))
+    (D / "subs.srt").write_text("\n".join(srt), encoding="utf-8")
+    sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "list.txt"), "-c", "copy", str(D / "full.mp4")])
+    vf = f"subtitles={D}/subs.srt:force_style='{style}'"
+    final = f"final_{tag}.mp4"
+    if os.path.exists("music.mp3"):
+        cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-stream_loop", "-1", "-i", "music.mp3",
+               "-filter_complex", f"[0:v]{vf}[v];[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first[a]",
+               "-map", "[v]", "-map", "[a]"]
+    else:
+        cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-vf", vf]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", final]
+    sh(cmd)
+    return final
 
 
 def ai_art(prompt):
@@ -200,12 +206,12 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None):
         except Exception as e:
             print("art error:", e)
     if img is None:
-        total = dur(W / "full.mp4")
+        total = dur(LONG / "full.mp4")
         best, best_score = None, -1
         for k in range(8):
             fr = W / f"fr{k}.jpg"
             try:
-                sh(["ffmpeg", "-y", "-ss", f"{total * (k + 0.5) / 8:.2f}", "-i", str(W / "full.mp4"),
+                sh(["ffmpeg", "-y", "-ss", f"{total * (k + 0.5) / 8:.2f}", "-i", str(LONG / "full.mp4"),
                     "-frames:v", "1", str(fr)])
                 im = Image.open(fr).convert("RGB").resize((320, 180))
                 sat = ImageStat.Stat(im.convert("HSV")).mean[1]
@@ -215,7 +221,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None):
             except Exception:
                 pass
         if best is None:
-            sh(["ffmpeg", "-y", "-ss", "2", "-i", str(W / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
+            sh(["ffmpeg", "-y", "-ss", "2", "-i", str(LONG / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
             best = W / "frame.jpg"
         img = Image.open(best).convert("RGB").resize((1280, 720))
         img = ImageEnhance.Color(img).enhance(1.5)
@@ -291,24 +297,32 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None):
     return out
 
 
+def upload(yt, path, title, description, tags):
+    body = {
+        "snippet": {
+            "title": title[:100],
+            "description": description,
+            "tags": tags,
+            "categoryId": "27",
+            "defaultLanguage": "ar",
+            "defaultAudioLanguage": "ar",
+        },
+        "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
+    }
+    return yt.videos().insert(part="snippet,status", body=body,
+                              media_body=MediaFileUpload(path, chunksize=-1, resumable=True)).execute()
+
+
 creds = Credentials(None, refresh_token=os.environ["YTREFRESH"],
                     client_id=os.environ["YTCLIENTID"],
                     client_secret=os.environ["YTCLIENTSECRET"],
                     token_uri="https://oauth2.googleapis.com/token")
 yt = build("youtube", "v3", credentials=creds)
-body = {
-    "snippet": {
-        "title": d["title"][:100],
-        "description": d["description"] + "\n\n" + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: Pixabay",
-        "tags": d.get("tags", [])[:15],
-        "categoryId": "27",
-        "defaultLanguage": "ar",
-        "defaultAudioLanguage": "ar",
-    },
-    "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
-}
-resp = yt.videos().insert(part="snippet,status", body=body,
-                          media_body=MediaFileUpload("final.mp4", chunksize=-1, resumable=True)).execute()
+
+long_path = build_video(d["scenes"], "long", 1280, 720, LONG_STYLE, 6)
+desc = d["description"] + "\n\n" + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: Pixabay"
+resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15])
+print("long video uploaded:", resp["id"])
 try:
     tp = make_thumb(d.get("thumb_text") or d["title"],
                     art_prompt=d.get("thumb_art_prompt"), accent=d.get("thumb_accent"))
@@ -319,3 +333,17 @@ except Exception as e:
 
 hist.append(d["topic"])
 json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+sd = d.get("short")
+if sd and sd.get("scenes"):
+    try:
+        short_path = build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 4)
+        s_title = (sd.get("title") or d["title"])[:88] + " #Shorts"
+        s_desc = (sd.get("description") or d["description"]) + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay"
+        s_tags = d.get("tags", [])[:10] + ["Shorts"]
+        sr = upload(yt, short_path, s_title, s_desc, s_tags)
+        print("short uploaded:", sr["id"])
+    except Exception as e:
+        print("short failed:", e)
+else:
+    print("no short in model output")
