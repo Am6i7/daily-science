@@ -134,42 +134,160 @@ cmd += ["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "final.mp4"]
 sh(cmd)
 
 
-def make_thumb(title, out="thumb.jpg"):
-    from PIL import Image, ImageDraw, ImageFont
+def ai_art(prompt):
+    import io
+    from PIL import Image
+    from google.genai import types
+    names = []
+    if os.environ.get("IMAGEMODEL"):
+        names.append(os.environ["IMAGEMODEL"])
+    try:
+        for mo in client.models.list():
+            n = mo.name.replace("models/", "")
+            acts = getattr(mo, "supported_actions", None) or []
+            if "generateContent" in acts and ("image" in n or "nano-banana" in n) and n not in names:
+                names.append(n)
+    except Exception as e:
+        print("list image models failed:", e)
+    full = (prompt + ". Cinematic 16:9 YouTube thumbnail background art, ultra detailed, dramatic lighting, "
+            "vivid saturated colors, strong focal point on the left side, empty space on the right for a title. "
+            "Absolutely no text, no letters, no logos, no watermark.")
+    for n in names[:4]:
+        try:
+            r = client.models.generate_content(
+                model=n, contents=full,
+                config=types.GenerateContentConfig(response_modalities=["TEXT", "IMAGE"]))
+            for p in r.candidates[0].content.parts:
+                if getattr(p, "inline_data", None) and p.inline_data.data:
+                    print("art OK with", n)
+                    return Image.open(io.BytesIO(p.inline_data.data)).convert("RGB")
+        except Exception as e:
+            print("art failed", n, str(e)[:150])
+    return None
+
+
+def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None):
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
-    sh(["ffmpeg", "-y", "-ss", "2", "-i", str(W / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
-    img = Image.open(W / "frame.jpg").convert("RGB").resize((1280, 720))
+
+    BASIC = ImageFont.Layout.BASIC
+
+    def shape(s):
+        return get_display(arabic_reshaper.reshape(s))
+
+    def get_font(size):
+        try:
+            fp = subprocess.run(["fc-match", "Noto Naskh Arabic:bold", "-f", "%{file}"],
+                                capture_output=True, text=True).stdout.strip()
+            return ImageFont.truetype(fp, size, layout_engine=BASIC)
+        except Exception:
+            return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                                      int(size * 0.8), layout_engine=BASIC)
+
+    try:
+        h = (accent or "").lstrip("#")
+        acc = (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)) if len(h) == 6 else (255, 221, 0)
+    except Exception:
+        acc = (255, 221, 0)
+
+    img = None
+    if art_prompt:
+        try:
+            art = ai_art(art_prompt)
+            if art is not None:
+                img = ImageOps.fit(art, (1280, 720))
+        except Exception as e:
+            print("art error:", e)
+    if img is None:
+        total = dur(W / "full.mp4")
+        best, best_score = None, -1
+        for k in range(8):
+            fr = W / f"fr{k}.jpg"
+            try:
+                sh(["ffmpeg", "-y", "-ss", f"{total * (k + 0.5) / 8:.2f}", "-i", str(W / "full.mp4"),
+                    "-frames:v", "1", str(fr)])
+                im = Image.open(fr).convert("RGB").resize((320, 180))
+                sat = ImageStat.Stat(im.convert("HSV")).mean[1]
+                con = ImageStat.Stat(im.convert("L")).stddev[0]
+                if sat + con > best_score:
+                    best, best_score = fr, sat + con
+            except Exception:
+                pass
+        if best is None:
+            sh(["ffmpeg", "-y", "-ss", "2", "-i", str(W / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
+            best = W / "frame.jpg"
+        img = Image.open(best).convert("RGB").resize((1280, 720))
+        img = ImageEnhance.Color(img).enhance(1.5)
+        img = ImageEnhance.Contrast(img).enhance(1.2)
+
+    vig = Image.new("L", (1280, 720), 0)
+    ImageDraw.Draw(vig).ellipse([-250, -200, 1530, 920], fill=255)
+    vig = vig.filter(ImageFilter.GaussianBlur(120))
+    img = Image.composite(img, Image.new("RGB", (1280, 720), (0, 0, 0)), vig)
+
     ov = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
     od = ImageDraw.Draw(ov)
     for y in range(720):
-        od.line([(0, y), (1280, y)], fill=(0, 0, 0, int(190 * y / 720)))
+        od.line([(0, y), (1280, y)], fill=(0, 0, 0, int(120 * y / 720)))
     img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
-    try:
-        fp = subprocess.run(["fc-match", "Noto Naskh Arabic:bold", "-f", "%{file}"],
-                            capture_output=True, text=True).stdout.strip()
-        font = ImageFont.truetype(fp, 110)
-    except Exception:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 90)
+
     dr = ImageDraw.Draw(img)
-    lines, cur = [], ""
-    for w_ in title.split():
-        t = (cur + " " + w_).strip()
-        if dr.textlength(get_display(arabic_reshaper.reshape(t)), font=font) > 1120 and cur:
-            lines.append(cur)
-            cur = w_
-        else:
-            cur = t
-    lines.append(cur)
+    title = " ".join(title.split()[:5])
+    for fs in (210, 180, 155, 135, 115):
+        font = get_font(fs)
+        lines, cur = [], ""
+        for w_ in title.split():
+            t = (cur + " " + w_).strip()
+            if dr.textlength(shape(t), font=font) > 1000 and cur:
+                lines.append(cur)
+                cur = w_
+            else:
+                cur = t
+        lines.append(cur)
+        if len(lines) <= 2:
+            break
     lines = lines[:3]
-    y = 700 - len(lines) * 130
-    for ln in lines:
-        s = get_display(arabic_reshaper.reshape(ln))
-        wd = dr.textlength(s, font=font)
-        dr.text(((1280 - wd) / 2, y), s, font=font, fill=(255, 221, 0),
-                stroke_width=7, stroke_fill=(0, 0, 0))
-        y += 130
-    img.save(out, "JPEG", quality=90)
+    lh = int(fs * 1.15)
+    y0 = (720 - len(lines) * lh) // 2 + 40
+    xr = 1280 - 85
+    glow = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    for i, ln in enumerate(lines):
+        s = shape(ln)
+        wd = gd.textlength(s, font=font)
+        gd.text((xr - wd, y0 + i * lh), s, font=font, fill=acc + (255,),
+                stroke_width=16, stroke_fill=acc + (255,))
+    glow = glow.filter(ImageFilter.GaussianBlur(20))
+    img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
+
+    dr = ImageDraw.Draw(img)
+    dr.rectangle([1280 - 62, y0 + 10, 1280 - 40, y0 + len(lines) * lh - 10], fill=acc)
+    for i, ln in enumerate(lines):
+        words = ln.split()
+        if i == len(lines) - 1 and len(words) > 1:
+            head, tail = " ".join(words[:-1]), words[-1]
+        elif i == len(lines) - 1:
+            head, tail = "", ln
+        else:
+            head, tail = ln, ""
+        x = xr
+        for part, col in ((tail, acc), (head, (255, 255, 255))):
+            if not part:
+                continue
+            s = shape(part)
+            wd = dr.textlength(s, font=font)
+            dr.text((x - wd, y0 + i * lh), s, font=font, fill=col,
+                    stroke_width=8, stroke_fill=(0, 0, 0))
+            x -= wd + dr.textlength(" ", font=font)
+
+    bf = get_font(48)
+    bs = shape("معلومة علمية")
+    bw = dr.textlength(bs, font=bf)
+    dr.rounded_rectangle([1280 - 60 - bw - 50, 40, 1280 - 60, 120], radius=18, fill=(230, 30, 30))
+    dr.text((1280 - 60 - bw - 25, 48), bs, font=bf, fill=(255, 255, 255))
+
+    img.save(out, "JPEG", quality=92)
     return out
 
 
@@ -192,7 +310,8 @@ body = {
 resp = yt.videos().insert(part="snippet,status", body=body,
                           media_body=MediaFileUpload("final.mp4", chunksize=-1, resumable=True)).execute()
 try:
-    tp = make_thumb(d.get("thumb_text") or d["title"])
+    tp = make_thumb(d.get("thumb_text") or d["title"],
+                    art_prompt=d.get("thumb_art_prompt"), accent=d.get("thumb_accent"))
     yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(tp)).execute()
     print("thumbnail OK")
 except Exception as e:
