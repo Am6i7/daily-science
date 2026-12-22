@@ -1,5 +1,9 @@
 google-genai
 edge-tts
-requests
 google-api-python-client
 google-auth
+google-auth-oauthlib
+requests
+pillow
+arabic-reshaper
+python-bidi
