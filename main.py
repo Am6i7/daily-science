@@ -86,7 +86,7 @@ def pixabay(q, out):
 
 
 async def tts(t, p):
-    await edge_tts.Communicate(t, VOICE, rate="-5%").save(str(p))
+    await edge_tts.Communicate(t, VOICE, rate="-10%").save(str(p))
 
 
 def ts(s):
@@ -99,10 +99,12 @@ def ts(s):
 srt, t0, parts = [], 0.0, []
 for i, sc in enumerate(d["scenes"]):
     a, c, o = W / f"a{i}.mp3", W / f"c{i}.mp4", W / f"s{i}.mp4"
+    aw = W / f"a{i}.wav"
     asyncio.run(tts(sc["narration"], a))
     pixabay(sc["visual_query_en"], c)
-    L = dur(a) + 0.3
-    sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-i", str(a), "-t", f"{L:.2f}",
+    sh(["ffmpeg", "-y", "-i", str(a), "-ar", "44100", "-ac", "1", str(aw)])
+    L = dur(aw) + 0.7
+    sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-i", str(aw), "-t", f"{L:.2f}",
         "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,format=yuv420p",
         "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast",
         "-c:a", "aac", "-ar", "44100", str(o)])
@@ -131,6 +133,46 @@ else:
 cmd += ["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "final.mp4"]
 sh(cmd)
 
+
+def make_thumb(title, out="thumb.jpg"):
+    from PIL import Image, ImageDraw, ImageFont
+    import arabic_reshaper
+    from bidi.algorithm import get_display
+    sh(["ffmpeg", "-y", "-ss", "2", "-i", str(W / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
+    img = Image.open(W / "frame.jpg").convert("RGB").resize((1280, 720))
+    ov = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+    for y in range(720):
+        od.line([(0, y), (1280, y)], fill=(0, 0, 0, int(190 * y / 720)))
+    img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
+    try:
+        fp = subprocess.run(["fc-match", "Noto Naskh Arabic:bold", "-f", "%{file}"],
+                            capture_output=True, text=True).stdout.strip()
+        font = ImageFont.truetype(fp, 110)
+    except Exception:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 90)
+    dr = ImageDraw.Draw(img)
+    lines, cur = [], ""
+    for w_ in title.split():
+        t = (cur + " " + w_).strip()
+        if dr.textlength(get_display(arabic_reshaper.reshape(t)), font=font) > 1120 and cur:
+            lines.append(cur)
+            cur = w_
+        else:
+            cur = t
+    lines.append(cur)
+    lines = lines[:3]
+    y = 700 - len(lines) * 130
+    for ln in lines:
+        s = get_display(arabic_reshaper.reshape(ln))
+        wd = dr.textlength(s, font=font)
+        dr.text(((1280 - wd) / 2, y), s, font=font, fill=(255, 221, 0),
+                stroke_width=7, stroke_fill=(0, 0, 0))
+        y += 130
+    img.save(out, "JPEG", quality=90)
+    return out
+
+
 creds = Credentials(None, refresh_token=os.environ["YTREFRESH"],
                     client_id=os.environ["YTCLIENTID"],
                     client_secret=os.environ["YTCLIENTSECRET"],
@@ -147,8 +189,14 @@ body = {
     },
     "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
 }
-yt.videos().insert(part="snippet,status", body=body,
-                   media_body=MediaFileUpload("final.mp4", chunksize=-1, resumable=True)).execute()
+resp = yt.videos().insert(part="snippet,status", body=body,
+                          media_body=MediaFileUpload("final.mp4", chunksize=-1, resumable=True)).execute()
+try:
+    tp = make_thumb(d.get("thumb_text") or d["title"])
+    yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(tp)).execute()
+    print("thumbnail OK")
+except Exception as e:
+    print("thumbnail failed:", e)
 
 hist.append(d["topic"])
 json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
