@@ -1,8 +1,11 @@
 name: daily-video
 on:
   schedule:
-    - cron: '17 9 * * *'
+    - cron: '17 14 * * *'  # 5:17 مساءً بتوقيت اليمن والسعودية
   workflow_dispatch:
+concurrency:
+  group: daily-video
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -26,9 +29,12 @@ jobs:
           YTCLIENTID: ${{ secrets.YTCLIENTID }}
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
           YTREFRESH: ${{ secrets.YTREFRESH }}
-      - run: |
+          PRIVACY: ${{ vars.PRIVACY }}
+      - if: always()  # يحفظ الموضوع حتى لو فشلت خطوة بعد الرفع
+        run: |
           git config user.name bot
           git config user.email bot@example.com
           git add topics.json
           git commit -m "update topics" || true
+          git pull --rebase
           git push

@@ -18,7 +18,20 @@ PROMPT = open("prompt.txt", encoding="utf-8").read().replace("HISTORY", " | ".jo
 
 
 def sh(a):
-    subprocess.run(a, check=True, capture_output=True)
+    r = subprocess.run(a, capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"{a[0]} failed: {r.stderr[-1500:]}")
+
+
+def retry(fn, tries=4, wait=5):
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            if i == tries - 1:
+                raise
+            print("retry", i + 1, type(e).__name__)
+            time.sleep(wait * (i + 1))
 
 
 def dur(p):
@@ -50,23 +63,37 @@ def candidate_models():
     return [first] + out[:8]
 
 
+def check(x):
+    """يرفض الرد الناقص قبل أن يتعطل البرنامج في منتصف الفيديو."""
+    for k in ("title", "description", "topic", "scenes"):
+        if not x.get(k):
+            raise ValueError(f"missing field: {k}")
+    for sc in x["scenes"]:
+        if not sc.get("narration", "").strip() or not sc.get("visual_query_en"):
+            raise ValueError("incomplete scene")
+    return x
+
+
 d = None
 cands = candidate_models()
 print("models to try:", cands)
 for rnd in range(4):
-    for m in cands:
+    for m in list(cands):
         try:
             r = client.models.generate_content(
                 model=m,
                 contents=PROMPT,
                 config={"response_mime_type": "application/json"},
             )
-            d = json.loads(r.text)
+            d = check(json.loads(r.text))
             print("OK with", m)
             break
         except Exception as e:
             print("round", rnd + 1, m, "failed:", str(e)[:150])
-            time.sleep(10)
+            if "NOT_FOUND" in str(e):
+                cands.remove(m)
+            else:
+                time.sleep(10)
     if d is not None:
         break
     time.sleep(60 * (rnd + 1))
@@ -74,23 +101,56 @@ if d is None:
     raise RuntimeError("Gemini failed on all models")
 
 
-def pixabay(q, out):
+used_clips = set()
+
+
+def pixabay(q, out, vertical=False):
     for query in [q, "space", "nature"]:
-        j = requests.get("https://pixabay.com/api/videos/",
-                         params={"key": os.environ["PIXABAYKEY"], "q": query,
-                                 "per_page": 30, "safesearch": "true"},
-                         timeout=30).json()
-        hits = [h for h in j.get("hits", []) if h.get("duration", 0) >= 5]
-        if hits:
-            v = random.choice(hits)["videos"]
-            link = (v.get("medium") or v.get("small") or v.get("tiny"))["url"]
-            open(out, "wb").write(requests.get(link, timeout=120).content)
-            return
+        def search():
+            r = requests.get("https://pixabay.com/api/videos/",
+                             params={"key": os.environ["PIXABAYKEY"], "q": query[:100],
+                                     "per_page": 50, "safesearch": "true"},
+                             timeout=30)
+            if not r.ok:  # لا نطبع الرابط لأنه يحتوي المفتاح
+                raise RuntimeError(f"pixabay HTTP {r.status_code}")
+            return r.json().get("hits", [])
+
+        hits = [h for h in retry(search) if h.get("duration", 0) >= 5]
+        fresh = [h for h in hits if h["id"] not in used_clips] or hits
+        if not fresh:
+            continue
+        if vertical:
+            tall = [h for h in fresh
+                    if h["videos"].get("medium", {}).get("height", 0) > h["videos"].get("medium", {}).get("width", 0)]
+            fresh = tall or fresh
+        h = random.choice(fresh[:20])
+        v = h["videos"]
+        link = next(v[k]["url"] for k in ("large", "medium", "small", "tiny") if v.get(k, {}).get("url")
+                    and (k != "large" or v[k].get("width", 9999) <= 1920))
+
+        def download():
+            r = requests.get(link, timeout=120)
+            r.raise_for_status()
+            pathlib.Path(out).write_bytes(r.content)
+
+        retry(download)
+        used_clips.add(h["id"])
+        return
     raise RuntimeError("no clip found")
 
 
 async def tts(t, p):
-    await edge_tts.Communicate(t, VOICE, rate="-10%").save(str(p))
+    """يولّد الصوت ويعيد توقيت كل كلمة (بالثواني) لمزامنة الترجمة."""
+    words = []
+    com = edge_tts.Communicate(t, VOICE, rate="-10%", boundary="WordBoundary")
+    with open(p, "wb") as f:
+        async for c in com.stream():
+            if c["type"] == "audio":
+                f.write(c["data"])
+            elif c["type"] == "WordBoundary":
+                start = c["offset"] / 1e7
+                words.append((start, start + c["duration"] / 1e7, c["text"]))
+    return words
 
 
 def ts(s):
@@ -107,22 +167,27 @@ def build_video(scenes, tag, w, h, style, per_chunk):
     for i, sc in enumerate(scenes):
         a, c, o = D / f"a{i}.mp3", D / f"c{i}.mp4", D / f"s{i}.mp4"
         aw = D / f"a{i}.wav"
-        asyncio.run(tts(sc["narration"], a))
-        pixabay(sc["visual_query_en"], c)
+        timed = retry(lambda: asyncio.run(tts(sc["narration"], a)))
+        pixabay(sc["visual_query_en"], c, vertical=h > w)
         sh(["ffmpeg", "-y", "-i", str(a), "-ar", "44100", "-ac", "1", str(aw)])
         L = dur(aw) + 0.7
         sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-i", str(aw), "-t", f"{L:.2f}",
             "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps=30,format=yuv420p",
-            "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast",
-            "-c:a", "aac", "-ar", "44100", str(o)])
-        words = re.sub(r"[\u064B-\u0652\u0670]", "", sc["narration"]).split()
-        n = max(1, len(words) // per_chunk + (1 if len(words) % per_chunk else 0))
-        size = max(1, -(-len(words) // n))
-        chunks = [" ".join(words[k:k + size]) for k in range(0, len(words), size)]
-        step = L / len(chunks)
-        for k, ch in enumerate(chunks):
-            srt.append(f"{len(srt) + 1}\n{ts(t0 + k * step)} --> {ts(t0 + (k + 1) * step)}\n{ch}\n")
-        t0 += L
+            "-map", "0:v", "-map", "1:a", "-af", "apad", "-c:v", "libx264", "-preset", "veryfast",
+            "-c:a", "aac", "-ar", "44100", "-ac", "1", str(o)])
+        if not timed:  # احتياط: توزيع الوقت حسب طول الكلمة
+            ws = sc["narration"].split()
+            total, pos = sum(map(len, ws)) or 1, 0
+            for wd in ws:
+                timed.append((pos / total * (L - 0.7), (pos + len(wd)) / total * (L - 0.7), wd))
+                pos += len(wd)
+        groups = [timed[k:k + per_chunk] for k in range(0, len(timed), per_chunk)]
+        for k, g in enumerate(groups):
+            start = g[0][0] if k else 0.0
+            end = groups[k + 1][0][0] if k + 1 < len(groups) else min(g[-1][1] + 0.4, L)
+            text = re.sub(r"[\u064B-\u0652\u0670]", "", " ".join(x[2] for x in g))
+            srt.append(f"{len(srt) + 1}\n{ts(t0 + start)} --> {ts(t0 + end)}\n{text}\n")
+        t0 += dur(o)
         parts.append(f"file '{o.name}'")
     (D / "list.txt").write_text("\n".join(parts))
     (D / "subs.srt").write_text("\n".join(srt), encoding="utf-8")
@@ -131,11 +196,13 @@ def build_video(scenes, tag, w, h, style, per_chunk):
     final = f"final_{tag}.mp4"
     if os.path.exists("music.mp3"):
         cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-stream_loop", "-1", "-i", "music.mp3",
-               "-filter_complex", f"[0:v]{vf}[v];[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first[a]",
+               "-filter_complex", f"[0:v]{vf}[v];[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first:normalize=0,"
+                                f"loudnorm=I=-14:TP=-1.5:LRA=11[a]",
                "-map", "[v]", "-map", "[a]"]
     else:
-        cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-vf", vf]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", final]
+        cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-vf", vf, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11"]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "192k",
+            "-ar", "44100", "-movflags", "+faststart", final]
     sh(cmd)
     return final
 
@@ -155,6 +222,7 @@ def ai_art(prompt):
                 names.append(n)
     except Exception as e:
         print("list image models failed:", e)
+    names.sort(key=lambda n: ("pro" in n, "lite" not in n))
     full = (prompt + ". Cinematic 16:9 YouTube thumbnail background art, ultra detailed, dramatic lighting, "
             "vivid saturated colors, strong focal point on the left side, empty space on the right for a title. "
             "Absolutely no text, no letters, no logos, no watermark.")
@@ -297,20 +365,38 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None):
     return out
 
 
+def clean(s):
+    return str(s).replace("<", "").replace(">", "")
+
+
+def trim_tags(tags):
+    out, size = [], 0
+    for t in map(clean, tags):
+        size += len(t) + 3
+        if size > 480:
+            break
+        out.append(t)
+    return out
+
+
 def upload(yt, path, title, description, tags):
     body = {
         "snippet": {
-            "title": title[:100],
-            "description": description,
-            "tags": tags,
+            "title": clean(title)[:100],
+            "description": clean(description).encode()[:5000].decode("utf-8", "ignore"),
+            "tags": trim_tags(tags),
             "categoryId": "27",
             "defaultLanguage": "ar",
             "defaultAudioLanguage": "ar",
         },
-        "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
+        "status": {"privacyStatus": os.environ.get("PRIVACY") or "public", "selfDeclaredMadeForKids": False},
     }
-    return yt.videos().insert(part="snippet,status", body=body,
-                              media_body=MediaFileUpload(path, chunksize=-1, resumable=True)).execute()
+    req = yt.videos().insert(part="snippet,status", body=body,
+                             media_body=MediaFileUpload(path, chunksize=8 * 1024 * 1024, resumable=True))
+    resp = None
+    while resp is None:
+        _, resp = req.next_chunk(num_retries=5)
+    return resp
 
 
 creds = Credentials(None, refresh_token=os.environ["YTREFRESH"],
@@ -337,7 +423,7 @@ json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, 
 sd = d.get("short")
 if sd and sd.get("scenes"):
     try:
-        short_path = build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 4)
+        short_path = build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3)
         s_title = (sd.get("title") or d["title"])[:88] + " #Shorts"
         s_desc = (sd.get("description") or d["description"]) + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay"
         s_tags = d.get("tags", [])[:10] + ["Shorts"]
