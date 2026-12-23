@@ -1,0 +1,59 @@
+"""ينشر فيديو التجربة نفسه (ملفات preview) دون صنعه من جديد."""
+import os, json
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+
+d = json.load(open("preview/metadata.json", encoding="utf-8"))
+hist = json.load(open("topics.json", encoding="utf-8")) if os.path.exists("topics.json") else []
+if d["topic"] in hist:
+    raise SystemExit("هذا الموضوع منشور من قبل، لن أرفعه مرتين")
+
+
+def clean(s):
+    return str(s).replace("<", "").replace(">", "")
+
+
+def upload(yt, path, title, description, tags):
+    kept, size = [], 0
+    for t in map(clean, tags):
+        size += len(t) + 3
+        if size <= 480:
+            kept.append(t)
+    body = {
+        "snippet": {"title": clean(title)[:100],
+                    "description": clean(description).encode()[:5000].decode("utf-8", "ignore"),
+                    "tags": kept, "categoryId": "27",
+                    "defaultLanguage": "ar", "defaultAudioLanguage": "ar"},
+        "status": {"privacyStatus": os.environ.get("PRIVACY") or "public", "selfDeclaredMadeForKids": False},
+    }
+    req = yt.videos().insert(part="snippet,status", body=body,
+                             media_body=MediaFileUpload(path, chunksize=8 * 1024 * 1024, resumable=True))
+    resp = None
+    while resp is None:
+        _, resp = req.next_chunk(num_retries=5)
+    return resp["id"]
+
+
+creds = Credentials(None, refresh_token=os.environ["YTREFRESH"], client_id=os.environ["YTCLIENTID"],
+                    client_secret=os.environ["YTCLIENTSECRET"], token_uri="https://oauth2.googleapis.com/token")
+yt = build("youtube", "v3", credentials=creds)
+
+vid = upload(yt, "preview/final_long.mp4", d["title"], d["final_description"], d.get("tags", [])[:15])
+print("long video uploaded:", vid)
+hist.append(d["topic"])
+json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+try:
+    yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload("preview/thumb.jpg")).execute()
+    print("thumbnail OK")
+except Exception as e:
+    print("thumbnail failed:", e)
+
+if os.path.exists("preview/final_short.mp4"):
+    sd = d.get("short") or {}
+    short_id = upload(yt, "preview/final_short.mp4",
+                      (sd.get("title") or d["title"])[:88] + " #Shorts",
+                      (sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/" + vid
+                      + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay",
+                      d.get("tags", [])[:10] + ["Shorts"])
+    print("short uploaded:", short_id)

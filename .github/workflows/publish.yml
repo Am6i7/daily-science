@@ -1,0 +1,41 @@
+name: publish-preview
+on:
+  workflow_dispatch:
+concurrency:
+  group: daily-video
+  cancel-in-progress: false
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install google-api-python-client google-auth
+      - name: download latest preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=preview" \
+            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -z "$run_id" ]; then echo "لا يوجد preview صالح، شغّل التجربة أولًا"; exit 1; fi
+          gh run download "$run_id" -n preview -D preview
+      - run: python publish.py
+        env:
+          YTCLIENTID: ${{ secrets.YTCLIENTID }}
+          YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
+          YTREFRESH: ${{ secrets.YTREFRESH }}
+          PRIVACY: ${{ vars.PRIVACY }}
+      - if: always()
+        run: |
+          git config user.name bot
+          git config user.email bot@example.com
+          git add topics.json
+          git commit -m "update topics" || true
+          git pull --rebase
+          git push
