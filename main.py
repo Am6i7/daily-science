@@ -267,9 +267,16 @@ def align(wav, text, length):
     return fill(words, times, length)
 
 
+tts_client = None
+
+
 def gemini_tts(text, path, model):
+    global tts_client
+    if tts_client is None:  # نماذج الصوت تحتاج إصدار v1beta
+        tts_client = genai.Client(api_key=os.environ["GEMINIAPIKEY"], http_options={"api_version": "v1beta"})
+
     def call():
-        r = client.models.generate_content(
+        r = tts_client.models.generate_content(
             model=model,
             contents=text,
             config={"response_modalities": ["AUDIO"], "speech_config": {"voice_config": {"prebuilt_voice_config": {"voice_name": GVOICE}}}},
