@@ -58,7 +58,7 @@ client = genai.Client(api_key=os.environ["GEMINIAPIKEY"])
 
 
 def candidate_models():
-    first = os.environ.get("GEMINIMODEL") or "gemini-3.8-flash"
+    first = os.environ.get("GEMINIMODEL") or "gemini-helium"
     names = [first]
     bad = ("image", "tts", "embedding", "live", "audio", "vision", "robotics", "computer", "imagen", "veo", "aqa", "thinking-exp")
     try:
@@ -74,8 +74,8 @@ def candidate_models():
         if n not in seen and n != first:
             seen.add(n)
             out.append(n)
-    backup = "gemini-3.5-flash-lite"  # بديل سريع إن نفدت حصة النموذج الأول
-    return list(dict.fromkeys([first, backup] + out[:8]))
+    backups = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]  # إن تعذر الأول أو نفدت حصته
+    return list(dict.fromkeys([first] + backups + out[:8]))
 
 
 def check(x):
