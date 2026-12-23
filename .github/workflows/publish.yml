@@ -1,6 +1,9 @@
 name: publish-preview
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".publish-request"]  # تعديل هذا الملف ينشر آخر تجربة
 concurrency:
   group: daily-video
   cancel-in-progress: false
