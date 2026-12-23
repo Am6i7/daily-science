@@ -10,11 +10,25 @@ W = pathlib.Path("work")
 W.mkdir(exist_ok=True)
 LONG = W / "long"
 
-LONG_STYLE = "FontName=Noto Naskh Arabic,FontSize=20,PrimaryColour=&HFFFFFF&,OutlineColour=&H000000&,Outline=2,Alignment=2,MarginV=40"
-SHORT_STYLE = "FontName=Noto Naskh Arabic,FontSize=13,PrimaryColour=&HFFFFFF&,OutlineColour=&H000000&,Outline=2,Bold=1,Alignment=2,MarginV=75"
+# أحجام الترجمة بالبكسل: (حجم الخط، سُمك الحد، البعد عن الأسفل)
+LONG_STYLE = (64, 5, 80)
+SHORT_STYLE = (128, 9, 500)
+FPS = 30
+DRY_RUN = os.environ.get("DRY_RUN") == "true"  # يصنع الفيديو ولا ينشره
+
+# أسلوب مختلف كل يوم حتى لا تبدو الفيديوهات نسخة من قالب واحد
+STYLES = [
+    "حكاية: اجعل المشاهد يعيش رحلة متسلسلة كأنه داخل الحدث.",
+    "لغز: اعرض ظاهرة محيرة، ثم اكشف الأدلة واحدًا بعد آخر حتى الحل.",
+    "خرافة أم حقيقة: ابدأ باعتقاد شائع خاطئ، ثم صححه بالدليل.",
+    "ماذا لو: انطلق من سؤال افتراضي، وأجب عنه بالعلم الثابت خطوة بخطوة.",
+    "عد تنازلي: ثلاث حقائق مترتبة من المدهشة إلى الأكثر إدهاشًا.",
+]
 
 hist = json.load(open("topics.json", encoding="utf-8")) if os.path.exists("topics.json") else []
-PROMPT = open("prompt.txt", encoding="utf-8").read().replace("HISTORY", " | ".join(hist[-80:]))
+PROMPT = (open("prompt.txt", encoding="utf-8").read()
+          .replace("HISTORY", " | ".join(hist[-80:]))
+          .replace("NARRATIVE_STYLE", STYLES[len(hist) % len(STYLES)]))
 
 
 def sh(a):
@@ -101,10 +115,48 @@ if d is None:
     raise RuntimeError("Gemini failed on all models")
 
 
+REVIEW = """أنت مدقق علمي ومحرر صارم. راجع سيناريو الفيديو التالي (JSON):
+1. صحح أي معلومة خاطئة، واحذف أي رقم أو ادعاء غير متأكد منه.
+2. قوِّ الجملة الأولى في الفيديو الأساسي وفي الـShort دون مبالغة أو كذب.
+3. احذف الحشو والتكرار، مع الحفاظ على عدد المشاهد وطول السرد تقريبًا.
+4. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول كما هي.
+أخرج JSON فقط بالشكل نفسه.
+
+"""
+
+
+def review(draft, model):
+    """مراجعة ثانية. عند أي خلل نبقي المسودة الأصلية."""
+    def words(scenes):
+        return sum(len(x["narration"].split()) for x in scenes)
+
+    try:
+        r = client.models.generate_content(
+            model=model,
+            contents=REVIEW + json.dumps(draft, ensure_ascii=False),
+            config={"response_mime_type": "application/json"},
+        )
+        new = check(json.loads(r.text))
+        if words(new["scenes"]) < 0.75 * words(draft["scenes"]):
+            raise ValueError("review shortened the script too much")
+        if draft.get("short", {}).get("scenes"):
+            sc = new.get("short", {}).get("scenes") or []
+            if not sc or not all(x.get("narration") and x.get("visual_query_en") for x in sc):
+                raise ValueError("review broke the short")
+        print("review OK")
+        return {**draft, **new}
+    except Exception as e:
+        print("review skipped:", str(e)[:150])
+        return draft
+
+
+d = review(d, m)
 used_clips = set()
 
 
-def pixabay(q, out, vertical=False):
+def pixabay(q, outs, vertical=False):
+    """ينزّل لقطة لكل مسار في outs، دون تكرار ما أمكن."""
+    picked, pool = [], []
     for query in [q, "space", "nature"]:
         def search():
             r = requests.get("https://pixabay.com/api/videos/",
@@ -115,16 +167,24 @@ def pixabay(q, out, vertical=False):
                 raise RuntimeError(f"pixabay HTTP {r.status_code}")
             return r.json().get("hits", [])
 
-        hits = [h for h in retry(search) if h.get("duration", 0) >= 5]
-        fresh = [h for h in hits if h["id"] not in used_clips] or hits
-        if not fresh:
-            continue
+        hits = [h for h in retry(search) if h.get("duration", 0) >= 4]
+        fresh = [h for h in hits if h["id"] not in used_clips]
         if vertical:
             tall = [h for h in fresh
                     if h["videos"].get("medium", {}).get("height", 0) > h["videos"].get("medium", {}).get("width", 0)]
-            fresh = tall or fresh
-        h = random.choice(fresh[:20])
-        v = h["videos"]
+            fresh = tall if len(tall) >= len(outs) else fresh
+        top = fresh[:20]
+        picked += random.sample(top, min(len(outs) - len(picked), len(top)))
+        used_clips.update(h["id"] for h in picked)
+        pool += hits
+        if len(picked) == len(outs):
+            break
+    picked = picked or pool[:len(outs)]
+    if not picked:
+        raise RuntimeError("no clip found")
+
+    for i, out in enumerate(outs):
+        v = picked[i % len(picked)]["videos"]
         link = next(v[k]["url"] for k in ("large", "medium", "small", "tiny") if v.get(k, {}).get("url")
                     and (k != "large" or v[k].get("width", 9999) <= 1920))
 
@@ -134,9 +194,6 @@ def pixabay(q, out, vertical=False):
             pathlib.Path(out).write_bytes(r.content)
 
         retry(download)
-        used_clips.add(h["id"])
-        return
-    raise RuntimeError("no clip found")
 
 
 async def tts(t, p):
@@ -154,57 +211,118 @@ async def tts(t, p):
 
 
 def ts(s):
-    h = int(s // 3600)
-    m = int(s % 3600 // 60)
-    x = s % 60
-    return f"{h:02d}:{m:02d}:{x:06.3f}".replace(".", ",")
+    cs = round(s * 100)
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
-def build_video(scenes, tag, w, h, style, per_chunk):
+def clean_word(x):
+    return re.sub(r"[\u064B-\u0652\u0670{}\\]", "", x)
+
+
+def ass_file(path, events, w, h, style):
+    size, outline, margin = style
+    fmt = ("Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,"
+           "BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding")
+    base = "Noto Naskh Arabic,{},{},&H00000000,&H80000000,-1,1,{},2,{},60,60,{},-1"
+    head = [
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0", "",
+        "[V4+ Styles]", fmt,
+        "Style: Sub," + base.format(size, "&H00FFFFFF", outline, 2, margin),
+        "Style: Hook," + base.format(int(size * 1.35), "&H0000DDFF", outline + 2, 8, 260), "",
+        "[Events]", "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
+    ]
+    body = [f"Dialogue: 0,{ts(a)},{ts(b)},{st},,0,0,0,,{text}" for a, b, st, text in events]
+    path.write_text("\n".join(head + body) + "\n", encoding="utf-8")
+
+
+def karaoke(timed, t0, length, per_chunk):
+    """سطر قصير، والكلمة المنطوقة الآن باللون الأصفر."""
+    events = []
+    groups = [timed[k:k + per_chunk] for k in range(0, len(timed), per_chunk)]
+    for k, g in enumerate(groups):
+        end = groups[k + 1][0][0] if k + 1 < len(groups) else min(g[-1][1] + 0.3, length)
+        words = [clean_word(x[2]) for x in g]
+        for i in range(len(g)):
+            a = g[i][0] if (i or k) else 0.0
+            b = g[i + 1][0] if i + 1 < len(g) else end
+            if b <= a:
+                continue
+            line = " ".join("{\\c&H00DDFF&}" + w + "{\\c&HFFFFFF&}" if j == i else w
+                            for j, w in enumerate(words))
+            events.append((t0 + a, t0 + b, "Sub", line))
+    return events
+
+
+def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     D = W / tag
     D.mkdir(exist_ok=True)
-    srt, t0, parts = [], 0.0, []
+    events, starts, videos, audios, t0 = [], [], [], [], 0.0
     for i, sc in enumerate(scenes):
-        a, c, o = D / f"a{i}.mp3", D / f"c{i}.mp4", D / f"s{i}.mp4"
-        aw = D / f"a{i}.wav"
+        a, aw = D / f"a{i}.mp3", D / f"a{i}.wav"
         timed = retry(lambda: asyncio.run(tts(sc["narration"], a)))
-        pixabay(sc["visual_query_en"], c, vertical=h > w)
-        sh(["ffmpeg", "-y", "-i", str(a), "-ar", "44100", "-ac", "1", str(aw)])
-        L = dur(aw) + 0.7
-        sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-i", str(aw), "-t", f"{L:.2f}",
-            "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps=30,format=yuv420p",
-            "-map", "0:v", "-map", "1:a", "-af", "apad", "-c:v", "libx264", "-preset", "veryfast",
-            "-c:a", "aac", "-ar", "44100", "-ac", "1", str(o)])
+        sh(["ffmpeg", "-y", "-i", str(a), "-ar", "44100", "-ac", "1", str(D / "raw.wav")])
+        voice = dur(D / "raw.wav")
+        frames = int((voice + 0.35) * FPS) + 1
+        L = frames / FPS
+        # صمت قصير في نهاية المشهد، بطول يطابق إطارات الصورة تمامًا
+        sh(["ffmpeg", "-y", "-i", str(D / "raw.wav"), "-af", "apad", "-t", f"{L:.5f}", str(aw)])
+        audios.append(f"file '{aw.name}'")
+
+        n = max(1, round(L / cut))
+        clips = [D / f"c{i}_{j}.mp4" for j in range(n)]
+        pixabay(sc["visual_query_en"], clips, vertical=h > w)
+        for j, c in enumerate(clips):
+            o = D / f"s{i}_{j}.mp4"
+            count = frames * (j + 1) // n - frames * j // n
+            sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-an",
+                "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
+                       f"fps={FPS},format=yuv420p",
+                "-frames:v", str(count), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(o)])
+            videos.append(f"file '{o.name}'")
+
         if not timed:  # احتياط: توزيع الوقت حسب طول الكلمة
             ws = sc["narration"].split()
             total, pos = sum(map(len, ws)) or 1, 0
             for wd in ws:
-                timed.append((pos / total * (L - 0.7), (pos + len(wd)) / total * (L - 0.7), wd))
+                timed.append((pos / total * voice, (pos + len(wd)) / total * voice, wd))
                 pos += len(wd)
-        groups = [timed[k:k + per_chunk] for k in range(0, len(timed), per_chunk)]
-        for k, g in enumerate(groups):
-            start = g[0][0] if k else 0.0
-            end = groups[k + 1][0][0] if k + 1 < len(groups) else min(g[-1][1] + 0.4, L)
-            text = re.sub(r"[\u064B-\u0652\u0670]", "", " ".join(x[2] for x in g))
-            srt.append(f"{len(srt) + 1}\n{ts(t0 + start)} --> {ts(t0 + end)}\n{text}\n")
-        t0 += dur(o)
-        parts.append(f"file '{o.name}'")
-    (D / "list.txt").write_text("\n".join(parts))
-    (D / "subs.srt").write_text("\n".join(srt), encoding="utf-8")
-    sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "list.txt"), "-c", "copy", str(D / "full.mp4")])
-    vf = f"subtitles={D}/subs.srt:force_style='{style}'"
+        events += karaoke(timed, t0, L, per_chunk)
+        starts.append(t0)
+        t0 += L
+
+    if hook:
+        events.append((0.0, min(2.5, t0), "Hook", clean_word(hook)))
+    (D / "videos.txt").write_text("\n".join(videos))
+    (D / "audios.txt").write_text("\n".join(audios))
+    sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "videos.txt"), "-c", "copy", str(D / "full.mp4")])
+    sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "audios.txt"), "-c", "copy", str(D / "voice.wav")])
+    ass_file(D / "subs.ass", events, w, h, style)
+
     final = f"final_{tag}.mp4"
+    cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-i", str(D / "voice.wav")]
+    loud = "loudnorm=I=-14:TP=-1.5:LRA=11"
     if os.path.exists("music.mp3"):
-        cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-stream_loop", "-1", "-i", "music.mp3",
-               "-filter_complex", f"[0:v]{vf}[v];[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first:normalize=0,"
-                                f"loudnorm=I=-14:TP=-1.5:LRA=11[a]",
-               "-map", "[v]", "-map", "[a]"]
+        cmd += ["-stream_loop", "-1", "-i", "music.mp3"]
+        audio = f"[2:a]volume=0.07[m];[1:a][m]amix=inputs=2:duration=first:normalize=0,{loud}[a]"
     else:
-        cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-vf", vf, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11"]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "192k",
+        audio = f"[1:a]{loud}[a]"
+    cmd += ["-filter_complex", f"[0:v]ass={D}/subs.ass[v];{audio}", "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "192k",
             "-ar", "44100", "-movflags", "+faststart", final]
     sh(cmd)
-    return final
+    return final, starts, t0
+
+
+def chapters(scenes, starts, total):
+    """فصول يوتيوب: تبدأ من الصفر، ثلاثة على الأقل، وكل فصل 10 ثوانٍ فأكثر."""
+    marks = []
+    for sc, t in zip(scenes, starts):
+        name = str(sc.get("chapter") or "").strip()
+        if name and (not marks or t - marks[-1][0] >= 10) and total - t >= 10:
+            marks.append((t if marks else 0, name))
+    if len(marks) < 3:
+        return ""
+    return "\n\n" + "\n".join(f"{int(t) // 60:02d}:{int(t) % 60:02d} {n}" for t, n in marks)
 
 
 def ai_art(prompt):
@@ -399,33 +517,54 @@ def upload(yt, path, title, description, tags):
     return resp
 
 
-creds = Credentials(None, refresh_token=os.environ["YTREFRESH"],
-                    client_id=os.environ["YTCLIENTID"],
-                    client_secret=os.environ["YTCLIENTSECRET"],
-                    token_uri="https://oauth2.googleapis.com/token")
-yt = build("youtube", "v3", credentials=creds)
+yt = None
+if not DRY_RUN:
+    creds = Credentials(None, refresh_token=os.environ["YTREFRESH"],
+                        client_id=os.environ["YTCLIENTID"],
+                        client_secret=os.environ["YTCLIENTSECRET"],
+                        token_uri="https://oauth2.googleapis.com/token")
+    yt = build("youtube", "v3", credentials=creds)
 
-long_path = build_video(d["scenes"], "long", 1280, 720, LONG_STYLE, 6)
-desc = d["description"] + "\n\n" + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: Pixabay"
+long_path, starts, total = build_video(d["scenes"], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
+desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
+        + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: Pixabay")
+
+
+def thumbnail():
+    return make_thumb(d.get("thumb_text") or d["title"],
+                      art_prompt=d.get("thumb_art_prompt"), accent=d.get("thumb_accent"))
+
+
+def short_video(sd):
+    return build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3, cut=2.8, hook=sd.get("hook_text"))[0]
+
+
+sd = d.get("short")
+if DRY_RUN:
+    pathlib.Path("metadata.json").write_text(
+        json.dumps({**d, "final_description": desc}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("thumbnail:", thumbnail())
+    if sd and sd.get("scenes"):
+        print("short:", short_video(sd))
+    print("DRY RUN: nothing was uploaded")
+    raise SystemExit(0)
+
 resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15])
 print("long video uploaded:", resp["id"])
+hist.append(d["topic"])
+json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 try:
-    tp = make_thumb(d.get("thumb_text") or d["title"],
-                    art_prompt=d.get("thumb_art_prompt"), accent=d.get("thumb_accent"))
-    yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(tp)).execute()
+    yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(thumbnail())).execute()
     print("thumbnail OK")
 except Exception as e:
     print("thumbnail failed:", e)
 
-hist.append(d["topic"])
-json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-
-sd = d.get("short")
 if sd and sd.get("scenes"):
     try:
-        short_path = build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3)
+        short_path = short_video(sd)
         s_title = (sd.get("title") or d["title"])[:88] + " #Shorts"
-        s_desc = (sd.get("description") or d["description"]) + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay"
+        s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
+                  + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay")
         s_tags = d.get("tags", [])[:10] + ["Shorts"]
         sr = upload(yt, short_path, s_title, s_desc, s_tags)
         print("short uploaded:", sr["id"])
