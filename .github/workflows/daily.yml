@@ -2,15 +2,7 @@ name: daily-video
 on:
   schedule:
     - cron: '17 15 * * *'  # يبدأ 6:17 مساءً بتوقيت اليمن والسعودية، قبل ذروة المساء
-  push:
-    branches: [main]
-    paths: [".dryrun-request"]  # تعديل هذا الملف يشغّل تجربة دون نشر
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "تجربة: اصنع الفيديو دون نشره"
-        type: boolean
-        default: true
 concurrency:
   group: daily-video
   cancel-in-progress: false
@@ -37,18 +29,8 @@ jobs:
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
           YTREFRESH: ${{ secrets.YTREFRESH }}
           PRIVACY: ${{ vars.PRIVACY }}
-          DRY_RUN: ${{ github.event_name == 'push' || inputs.dry_run }}
           GEMINIVOICE: ${{ vars.GEMINIVOICE }}
           VOICEENGINE: ${{ vars.VOICEENGINE }}
-      - if: ${{ github.event_name == 'push' || inputs.dry_run }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: preview
-          path: |
-            final_*.mp4
-            thumb.jpg
-            metadata.json
-          retention-days: 3
       - if: always()  # يحفظ الموضوع حتى لو فشلت خطوة بعد الرفع
         run: |
           git config user.name bot
