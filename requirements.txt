@@ -1,4 +1,4 @@
-google-genai
+google-genai>=3.12
 edge-tts>=7.1
 google-api-python-client
 google-auth
@@ -7,3 +7,4 @@ requests
 pillow
 arabic-reshaper
 python-bidi
+faster-whisper>=1.2

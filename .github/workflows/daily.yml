@@ -36,6 +36,8 @@ jobs:
           YTREFRESH: ${{ secrets.YTREFRESH }}
           PRIVACY: ${{ vars.PRIVACY }}
           DRY_RUN: ${{ inputs.dry_run }}
+          GEMINIVOICE: ${{ vars.GEMINIVOICE }}
+          VOICEENGINE: ${{ vars.VOICEENGINE }}
       - if: ${{ inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:

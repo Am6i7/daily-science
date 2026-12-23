@@ -1,11 +1,14 @@
-import os, json, random, subprocess, asyncio, pathlib, requests, re, time
+import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib
 from google import genai
 import edge_tts
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-VOICE = "ar-SA-HamedNeural"
+VOICE = "ar-SA-HamedNeural"  # الصوت الاحتياطي (edge-tts)
+GVOICE = os.environ.get("GEMINIVOICE") or "Charon"
+TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+TTS_STYLE = "راوٍ وثائقي بالعربية الفصحى، دافئ وحماسي، واضح النطق، بإيقاع متوسط"
 W = pathlib.Path("work")
 W.mkdir(exist_ok=True)
 LONG = W / "long"
@@ -213,6 +216,117 @@ async def tts(t, p):
     return words
 
 
+def fill(words, times, length):
+    """يكمل توقيت الكلمات المجهولة حسب طولها بين أقرب كلمتين معروفتين."""
+    out, i = [], 0
+    while i < len(words):
+        if times[i]:
+            start = max(times[i][0], out[-1][0] if out else 0.0)
+            out.append((start, max(times[i][1], start), words[i]))
+            i += 1
+            continue
+        j = i
+        while j < len(words) and not times[j]:
+            j += 1
+        a = out[-1][1] if out else 0.0
+        b = max(a, times[j][0] if j < len(words) else length)
+        total, pos = sum(map(len, words[i:j])), 0
+        for w in words[i:j]:
+            out.append((a + (b - a) * pos / total, a + (b - a) * (pos + len(w)) / total, w))
+            pos += len(w)
+        i = j
+    return out
+
+
+def norm(w):
+    w = re.sub(r"[\u064B-\u0652\u0670\u0640]|[^\w]", "", w)
+    return w.translate(str.maketrans("أإآةى", "اااهي"))
+
+
+whisper = None
+
+
+def align(wav, text, length):
+    """توقيت كل كلمة في التسجيل. المعروض هو نصنا، وWhisper للتوقيت فقط."""
+    global whisper
+    words = text.split()
+    times = [None] * len(words)
+    try:
+        if whisper is None:
+            from faster_whisper import WhisperModel
+            whisper = WhisperModel("small", device="cpu", compute_type="int8")
+        segments, _ = whisper.transcribe(str(wav), language="ar", word_timestamps=True)
+        heard = [w for seg in segments for w in seg.words]
+        match = difflib.SequenceMatcher(None, [norm(w) for w in words], [norm(h.word) for h in heard],
+                                        autojunk=False)
+        for a, b, n in match.get_matching_blocks():
+            for k in range(n):
+                times[a + k] = (heard[b + k].start, heard[b + k].end)
+        print(f"aligned {sum(map(bool, times))}/{len(words)} words")
+    except Exception as e:
+        print("align failed:", str(e)[:150])
+    return fill(words, times, length)
+
+
+def gemini_tts(text, path, model):
+    def call():
+        r = client.models.generate_content(
+            model=model,
+            contents=[{"role": "user", "parts": [{"text": text, "speech_metadata": {"style": TTS_STYLE}}]}],
+            config={"response_modalities": ["AUDIO"], "speech_config": {"voice_config": {"voice": GVOICE}}},
+        )
+        return r.candidates[0].content.parts[0].inline_data.data
+
+    data = retry(call, tries=4, wait=20)  # ينتظر إن بلغنا حد الطلبات في الدقيقة
+    if data[:4] == b"RIFF":
+        path.write_bytes(data)
+    else:  # صوت خام 24kHz
+        with wave.open(str(path), "wb") as f:
+            f.setnchannels(1)
+            f.setsampwidth(2)
+            f.setframerate(24000)
+            f.writeframes(data)
+
+
+def to_wav(src, out):
+    sh(["ffmpeg", "-y", "-i", str(src), "-ar", "44100", "-ac", "1", str(out)])
+    return dur(out)
+
+
+gemini_voice = os.environ.get("VOICEENGINE") != "edge"
+
+
+def narrate(scenes, D):
+    """صوت واحد للفيديو كله: لا نخلط بين محركين داخل الفيديو نفسه."""
+    global gemini_voice
+    for model in TTS_MODELS if gemini_voice else []:
+        try:
+            out = []
+            for i, sc in enumerate(scenes):
+                raw, wav = D / f"g{i}.wav", D / f"v{i}.wav"
+                gemini_tts(sc["narration"], raw, model)
+                length = to_wav(raw, wav)
+                per_word = length / len(sc["narration"].split())
+                if not 0.15 < per_word < 1.5:  # تسجيل مبتور أو فيه كلام زائد
+                    raise ValueError(f"suspicious audio length {length:.1f}s")
+                out.append((wav, align(wav, sc["narration"], length)))
+            print("voice:", model)
+            return out
+        except Exception as e:
+            print("voice failed", model, str(e)[:150])
+    gemini_voice = False
+
+    out = []
+    for i, sc in enumerate(scenes):
+        a, wav = D / f"a{i}.mp3", D / f"v{i}.wav"
+        timed = retry(lambda: asyncio.run(tts(sc["narration"], a)))
+        length = to_wav(a, wav)
+        words = sc["narration"].split()
+        out.append((wav, timed or fill(words, [None] * len(words), length)))
+    print("voice: edge-tts")
+    return out
+
+
 def ts(s):
     cs = round(s * 100)
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
@@ -260,15 +374,13 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     D = W / tag
     D.mkdir(exist_ok=True)
     events, starts, videos, audios, t0 = [], [], [], [], 0.0
-    for i, sc in enumerate(scenes):
-        a, aw = D / f"a{i}.mp3", D / f"a{i}.wav"
-        timed = retry(lambda: asyncio.run(tts(sc["narration"], a)))
-        sh(["ffmpeg", "-y", "-i", str(a), "-ar", "44100", "-ac", "1", str(D / "raw.wav")])
-        voice = dur(D / "raw.wav")
+    for i, (sc, (raw, timed)) in enumerate(zip(scenes, narrate(scenes, D))):
+        aw = D / f"p{i}.wav"
+        voice = dur(raw)
         frames = int((voice + 0.35) * FPS) + 1
         L = frames / FPS
         # صمت قصير في نهاية المشهد، بطول يطابق إطارات الصورة تمامًا
-        sh(["ffmpeg", "-y", "-i", str(D / "raw.wav"), "-af", "apad", "-t", f"{L:.5f}", str(aw)])
+        sh(["ffmpeg", "-y", "-i", str(raw), "-af", "apad", "-t", f"{L:.5f}", str(aw)])
         audios.append(f"file '{aw.name}'")
 
         n = max(1, round(L / cut))
@@ -277,18 +389,15 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         for j, c in enumerate(clips):
             o = D / f"s{i}_{j}.mp4"
             count = frames * (j + 1) // n - frames * j // n
+            # تقريب أو إبعاد بطيء بالتناوب، مع تحسين خفيف للألوان
+            zoom = f"(1+0.08*{'n' if j % 2 == 0 else f'({count}-n)'}/{count})"
             sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-an",
                 "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
-                       f"fps={FPS},format=yuv420p",
+                       f"fps={FPS},scale=w='2*trunc({w}*{zoom}/2)':h='2*trunc({h}*{zoom}/2)':eval=frame,"
+                       f"crop={w}:{h},eq=contrast=1.05:saturation=1.12,format=yuv420p",
                 "-frames:v", str(count), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(o)])
             videos.append(f"file '{o.name}'")
 
-        if not timed:  # احتياط: توزيع الوقت حسب طول الكلمة
-            ws = sc["narration"].split()
-            total, pos = sum(map(len, ws)) or 1, 0
-            for wd in ws:
-                timed.append((pos / total * voice, (pos + len(wd)) / total * voice, wd))
-                pos += len(wd)
         events += karaoke(timed, t0, L, per_chunk)
         starts.append(t0)
         t0 += L
@@ -309,7 +418,11 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         audio = f"[2:a]volume=0.07[m];[1:a][m]amix=inputs=2:duration=first:normalize=0,{loud}[a]"
     else:
         audio = f"[1:a]{loud}[a]"
-    cmd += ["-filter_complex", f"[0:v]ass={D}/subs.ass[v];{audio}", "-map", "[v]", "-map", "[a]",
+    video = f"[0:v]ass={D}/subs.ass[v]"
+    if h > w:  # شريط تقدم أعلى الـShort
+        video = (f"color=c=0xFFDD00:s={w}x14:r={FPS}[bar];[0:v]ass={D}/subs.ass[s];"
+                 f"[s][bar]overlay=x='-W+W*t/{t0:.3f}':y=0:shortest=1[v]")
+    cmd += ["-filter_complex", f"{video};{audio}", "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "192k",
             "-ar", "44100", "-movflags", "+faststart", final]
     sh(cmd)
@@ -361,7 +474,24 @@ def ai_art(prompt):
     return None
 
 
-def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None):
+def pixabay_photo(q):
+    import io
+    from PIL import Image
+    r = requests.get("https://pixabay.com/api/",
+                     params={"key": os.environ["PIXABAYKEY"], "q": q[:100], "image_type": "photo",
+                             "orientation": "horizontal", "min_width": 1280, "per_page": 10,
+                             "safesearch": "true"}, timeout=30)
+    if not r.ok:
+        raise RuntimeError(f"pixabay HTTP {r.status_code}")
+    hits = r.json().get("hits", [])
+    if not hits:
+        return None
+    pic = requests.get(random.choice(hits[:5])["largeImageURL"], timeout=60)
+    pic.raise_for_status()
+    return Image.open(io.BytesIO(pic.content)).convert("RGB")
+
+
+def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -394,6 +524,14 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None):
                 img = ImageOps.fit(art, (1280, 720))
         except Exception as e:
             print("art error:", e)
+    if img is None and photo_query:
+        try:
+            photo = pixabay_photo(photo_query)
+            if photo is not None:
+                img = ImageEnhance.Contrast(ImageOps.fit(photo, (1280, 720))).enhance(1.15)
+                img = ImageEnhance.Color(img).enhance(1.25)
+        except Exception as e:
+            print("photo error:", e)
     if img is None:
         total = dur(LONG / "full.mp4")
         best, best_score = None, -1
@@ -535,7 +673,8 @@ desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
 
 def thumbnail():
     return make_thumb(d.get("thumb_text") or d["title"],
-                      art_prompt=d.get("thumb_art_prompt"), accent=d.get("thumb_accent"))
+                      art_prompt=d.get("thumb_art_prompt"), accent=d.get("thumb_accent"),
+                      photo_query=d.get("thumb_query_en") or d["scenes"][0]["visual_query_en"])
 
 
 def short_video(sd):
