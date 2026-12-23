@@ -58,7 +58,7 @@ client = genai.Client(api_key=os.environ["GEMINIAPIKEY"])
 
 
 def candidate_models():
-    first = os.environ.get("GEMINIMODEL") or "gemini-3.5-flash-lite"
+    first = os.environ.get("GEMINIMODEL") or "gemini-3.8-flash"
     names = [first]
     bad = ("image", "tts", "embedding", "live", "audio", "vision", "robotics", "computer", "imagen", "veo", "aqa", "thinking-exp")
     try:
@@ -74,7 +74,8 @@ def candidate_models():
         if n not in seen and n != first:
             seen.add(n)
             out.append(n)
-    return [first] + out[:8]
+    backup = "gemini-3.5-flash-lite"  # بديل سريع إن نفدت حصة النموذج الأول
+    return list(dict.fromkeys([first, backup] + out[:8]))
 
 
 def check(x):
@@ -117,9 +118,10 @@ if d is None:
 
 REVIEW = """أنت مدقق علمي ومحرر صارم. راجع سيناريو الفيديو التالي (JSON):
 1. صحح أي معلومة خاطئة، واحذف أي رقم أو ادعاء غير متأكد منه.
-2. قوِّ الجملة الأولى في الفيديو الأساسي وفي الـShort دون مبالغة أو كذب.
-3. احذف الحشو والتكرار، مع الحفاظ على عدد المشاهد وطول السرد تقريبًا.
-4. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول كما هي.
+2. احذف المبالغات مثل: أكبر، أول، الوحيد، دائمًا، إلا إن كانت ثابتة علميًا. وتأكد أن visual_query_en يطابق ما يقال في مشهده.
+3. قوِّ الجملة الأولى في الفيديو الأساسي وفي الـShort دون مبالغة أو كذب.
+4. احذف الحشو والتكرار، مع الحفاظ على عدد المشاهد وطول السرد تقريبًا.
+5. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول كما هي.
 أخرج JSON فقط بالشكل نفسه.
 
 """
@@ -157,11 +159,12 @@ used_clips = set()
 def pixabay(q, outs, vertical=False):
     """ينزّل لقطة لكل مسار في outs، دون تكرار ما أمكن."""
     picked, pool = [], []
-    for query in [q, "space", "nature"]:
+    # التصوير الحقيقي أولًا، ثم الرسوم المتحركة عند الحاجة
+    for query, kind in [(q, "film"), (q, "all"), ("space", "all"), ("nature", "film")]:
         def search():
             r = requests.get("https://pixabay.com/api/videos/",
                              params={"key": os.environ["PIXABAYKEY"], "q": query[:100],
-                                     "per_page": 50, "safesearch": "true"},
+                                     "per_page": 50, "safesearch": "true", "video_type": kind},
                              timeout=30)
             if not r.ok:  # لا نطبع الرابط لأنه يحتوي المفتاح
                 raise RuntimeError(f"pixabay HTTP {r.status_code}")
