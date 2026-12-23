@@ -8,7 +8,6 @@ from googleapiclient.http import MediaFileUpload
 VOICE = "ar-SA-HamedNeural"  # الصوت الاحتياطي (edge-tts)
 GVOICE = os.environ.get("GEMINIVOICE") or "Charon"
 TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
-TTS_STYLE = "راوٍ وثائقي بالعربية الفصحى، دافئ وحماسي، واضح النطق، بإيقاع متوسط"
 W = pathlib.Path("work")
 W.mkdir(exist_ok=True)
 LONG = W / "long"
@@ -272,8 +271,8 @@ def gemini_tts(text, path, model):
     def call():
         r = client.models.generate_content(
             model=model,
-            contents=[{"role": "user", "parts": [{"text": text, "speech_metadata": {"style": TTS_STYLE}}]}],
-            config={"response_modalities": ["AUDIO"], "speech_config": {"voice_config": {"voice": GVOICE}}},
+            contents=text,
+            config={"response_modalities": ["AUDIO"], "speech_config": {"voice_config": {"prebuilt_voice_config": {"voice_name": GVOICE}}}},
         )
         return r.candidates[0].content.parts[0].inline_data.data
 

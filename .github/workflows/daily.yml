@@ -2,6 +2,9 @@ name: daily-video
 on:
   schedule:
     - cron: '17 15 * * *'  # يبدأ 6:17 مساءً بتوقيت اليمن والسعودية، قبل ذروة المساء
+  push:
+    branches: [main]
+    paths: [".dryrun-request"]  # تعديل هذا الملف يشغّل تجربة دون نشر
   workflow_dispatch:
     inputs:
       dry_run:
@@ -29,16 +32,15 @@ jobs:
       - run: python main.py
         env:
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
-          GEMINIMODEL: ${{ vars.GEMINIMODEL }}
           PIXABAYKEY: ${{ secrets.PIXABAYKEY }}
           YTCLIENTID: ${{ secrets.YTCLIENTID }}
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
           YTREFRESH: ${{ secrets.YTREFRESH }}
           PRIVACY: ${{ vars.PRIVACY }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'push' || inputs.dry_run }}
           GEMINIVOICE: ${{ vars.GEMINIVOICE }}
           VOICEENGINE: ${{ vars.VOICEENGINE }}
-      - if: ${{ inputs.dry_run }}
+      - if: ${{ github.event_name == 'push' || inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:
           name: preview
