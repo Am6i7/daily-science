@@ -836,7 +836,12 @@ if sd and sd.get("scenes"):
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay")
         s_tags = d.get("tags", [])[:10] + ["Shorts"]
-        sr = upload(yt, short_path, s_title, s_desc, s_tags)
+        s_loc = None
+        if sd.get("title_en") and sd.get("description_en"):
+            s_loc = localized(s_title, s_desc, sd["title_en"][:88] + " #Shorts",
+                              sd["description_en"] + "\n\nFull video: https://youtu.be/" + resp["id"]
+                              + "\n\n#Shorts\n\nVideo clips: Pixabay")
+        sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
         print("short uploaded:", sr["id"])
     except Exception as e:
         print("short failed:", e)
