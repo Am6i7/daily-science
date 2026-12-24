@@ -45,6 +45,8 @@
 - description: من 3 إلى 5 أسطر تلخص الفيديو وتثير الفضول، وتنتهي بسطر فيه 3 هاشتاقات عربية مناسبة.
 - title_en: ترجمة إنجليزية طبيعية ودقيقة لـ title، لا تزيد عن 70 حرفًا، بالمعنى نفسه ودون مبالغة أو إضافة ما ليس في الفيديو.
 - description_en: ترجمة إنجليزية لـ description بالمعنى نفسه وعدد الأسطر نفسه، وتنتهي بسطر فيه 3 هاشتاقات إنجليزية مناسبة.
+- title_es و title_pt: ترجمة طبيعية لـ title بالإسبانية ثم بالبرتغالية (البرازيلية)، بشروط title_en نفسها.
+- description_es و description_pt: ترجمة لـ description بالإسبانية ثم بالبرتغالية، بشروط description_en نفسها وبهاشتاقات من اللغة نفسها.
 - tags: من 8 إلى 12 وسمًا عربيًا وإنجليزيًا متعلقة بالموضوع.
 
 ## الصورة المصغرة
@@ -60,6 +62,7 @@
 - السرد مشكّل تشكيلًا كاملًا، والجمل قصيرة جدًا.
 - title: بلا تشكيل ولا يزيد عن 60 حرفًا. وdescription: سطران فقط.
 - title_en: ترجمة إنجليزية طبيعية لعنوان الـShort، لا تزيد عن 60 حرفًا. وdescription_en: ترجمة إنجليزية لوصف الـShort في سطرين فقط.
+- وكذلك title_es و title_pt و description_es و description_pt للـShort، بشروط ترجمته الإنجليزية نفسها.
 - visual_query_en بنفس قواعد الفيديو الأساسي.
 
 - hook_text داخل short: من كلمتين إلى أربع كلمات بلا تشكيل، تظهر كبيرة على الشاشة في أول ثانيتين.
@@ -71,8 +74,12 @@
   "topic": "اسم الموضوع في عبارة قصيرة",
   "title": "...",
   "title_en": "...",
+  "title_es": "...",
+  "title_pt": "...",
   "description": "...",
   "description_en": "...",
+  "description_es": "...",
+  "description_pt": "...",
   "tags": ["...", "..."],
   "sources": ["NASA — nasa.gov", "..."],
   "thumb_text": "...",
@@ -86,9 +93,13 @@
   "short": {
     "title": "...",
     "title_en": "...",
+    "title_es": "...",
+    "title_pt": "...",
     "hook_text": "...",
     "description": "...",
     "description_en": "...",
+    "description_es": "...",
+    "description_pt": "...",
     "scenes": [
       {"narration": "...", "visual_query_en": "..."},
       {"narration": "...", "visual_query_en": "..."}

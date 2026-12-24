@@ -749,6 +749,17 @@ def localized(t_ar, d_ar, t_en, d_en):
     }
 
 
+def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
+    """يضيف الإسبانية والبرتغالية إلى الترجمات، ويتجاوز اللغة الناقصة."""
+    for code, tail in tails.items():
+        t, ds = src.get("title_" + code), src.get("description_" + code)
+        if t and ds:
+            loc = loc or {"ar": {"title": clean(t_ar)[:100], "description": cut_bytes(d_ar, 5000)}}
+            loc[code] = {"title": clean(t[:100 - len(suffix)] + suffix),
+                         "description": cut_bytes(ds + tail, 5000)}
+    return loc
+
+
 def upload(yt, path, title, description, tags, loc=None):
     def send(with_loc):
         body = {
@@ -818,8 +829,12 @@ if DRY_RUN:
     print("DRY RUN: nothing was uploaded")
     raise SystemExit(0)
 
+sources = "\n".join(d.get("sources", []))
+long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
+                     {"es": "\n\n" + sources + "\n\nVideos: Pixabay",
+                      "pt": "\n\n" + sources + "\n\nVídeos: Pixabay"})
 resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
-              loc=localized(d["title"], desc, d.get("title_en"), desc_en))
+              loc=long_loc)
 print("long video uploaded:", resp["id"])
 hist.append(d["topic"])
 json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -841,6 +856,10 @@ if sd and sd.get("scenes"):
             s_loc = localized(s_title, s_desc, sd["title_en"][:88] + " #Shorts",
                               sd["description_en"] + "\n\nFull video: https://youtu.be/" + resp["id"]
                               + "\n\n#Shorts\n\nVideo clips: Pixabay")
+        link = ": https://youtu.be/" + resp["id"] + "\n\n#Shorts\n\n"
+        s_loc = add_langs(s_loc, s_title, s_desc, sd,
+                          {"es": "\n\nVideo completo" + link + "Videos: Pixabay",
+                           "pt": "\n\nVídeo completo" + link + "Vídeos: Pixabay"}, " #Shorts")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
         print("short uploaded:", sr["id"])
     except Exception as e:
