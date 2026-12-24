@@ -91,7 +91,27 @@ def check(x):
     return x
 
 
+def duplicate_of(x, model):
+    """يعيد الموضوع السابق إن كانت فكرة الفيديو مكررة ولو بصياغة مختلفة، وإلا None."""
+    if not hist:
+        return None
+    if x["topic"].strip() in hist:
+        return x["topic"].strip()
+    q = ("هل الفكرة العلمية الأساسية للموضوع الجديد هي نفسها فكرة أحد المواضيع السابقة ولو اختلفت الصياغة؟ "
+         "اشتراك المجال وحده (مثل: الفضاء) ليس تكرارًا. "
+         'أخرج JSON فقط: {"duplicate": "نص الموضوع السابق المطابق، أو فارغ"}\n'
+         f'الموضوع الجديد: {x["topic"]} — {x["title"]}\nالمواضيع السابقة: ' + " | ".join(hist[-80:]))
+    try:
+        r = client.models.generate_content(
+            model=model, contents=q, config={"response_mime_type": "application/json"})
+        return str(json.loads(r.text).get("duplicate") or "").strip() or None
+    except Exception as e:
+        print("duplicate check skipped:", str(e)[:150])
+        return None
+
+
 d = None
+rejected = 0
 cands = candidate_models()
 print("models to try:", cands)
 for rnd in range(4):
@@ -102,7 +122,14 @@ for rnd in range(4):
                 contents=PROMPT,
                 config={"response_mime_type": "application/json"},
             )
-            d = check(json.loads(r.text))
+            x = check(json.loads(r.text))
+            old = duplicate_of(x, m) if rejected < 2 else None  # لا نضيّع فيديو اليوم
+            if old:
+                rejected += 1
+                print("duplicate topic:", x["topic"], "~", old)
+                PROMPT += f'\n\nمرفوض لأنه مكرر: "{x["topic"]}". اختر فكرة مختلفة تمامًا من مجال آخر.'
+                continue
+            d = x
             print("OK with", m)
             break
         except Exception as e:
@@ -161,8 +188,24 @@ used_clips = set()
 def pixabay(q, outs, vertical=False):
     """ينزّل لقطة لكل مسار في outs، دون تكرار ما أمكن."""
     picked, pool = [], []
-    # التصوير الحقيقي أولًا، ثم الرسوم المتحركة عند الحاجة
-    for query, kind in [(q, "film"), (q, "all"), ("space", "all"), ("nature", "film")]:
+    topic = d.get("thumb_query_en") or ""
+
+    def stems(text):
+        return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", text.lower())}
+
+    wanted = stems(q) | stems(topic)
+    main_words = " ".join(q.split()[-2:])
+
+    def score(h):
+        # مطابقة وسوم اللقطة لكلمات المشهد أهم من مطابقتها لموضوع الفيديو
+        tags = stems(h.get("tags", ""))
+        return 2 * len(tags & stems(q)) + len(tags & stems(topic))
+
+    # التصوير الحقيقي أولًا، ثم الرسوم المتحركة، ثم موضوع الفيديو، ولا نقبل لقطة لا صلة لها
+    for query, kind in [(q, "film"), (q, "all"), (main_words, "all"), (topic, "all")]:
+        if not query:
+            continue
+
         def search():
             r = requests.get("https://pixabay.com/api/videos/",
                              params={"key": os.environ["PIXABAYKEY"], "q": query[:100],
@@ -173,18 +216,27 @@ def pixabay(q, outs, vertical=False):
             return r.json().get("hits", [])
 
         hits = [h for h in retry(search) if h.get("duration", 0) >= 4]
-        fresh = [h for h in hits if h["id"] not in used_clips]
+        pool += hits
+        ids = {h["id"] for h in picked}
+        fresh = [h for h in hits
+                 if h["id"] not in used_clips and h["id"] not in ids and stems(h.get("tags", "")) & wanted]
         if vertical:
             tall = [h for h in fresh
-                    if h["videos"].get("medium", {}).get("height", 0) > h["videos"].get("medium", {}).get("width", 0)]
+                    if h["videos"].get("medium", {}).get("height", 0) > h["videos"].get("medium", {}).get("width", 0)
+                    and score(h) >= 2]
             fresh = tall if len(tall) >= len(outs) else fresh
-        top = fresh[:20]
-        picked += random.sample(top, min(len(outs) - len(picked), len(top)))
+        need = len(outs) - len(picked)
+        top = sorted(fresh, key=score, reverse=True)[:max(8, need)]  # ترتيب Pixabay يُحفظ عند التساوي
+        picked += random.sample(top, min(need, len(top)))
         used_clips.update(h["id"] for h in picked)
-        pool += hits
         if len(picked) == len(outs):
             break
-    picked = picked or pool[:len(outs)]
+    picked = picked or sorted(pool, key=score, reverse=True)[:len(outs)]
+    if not picked:  # لا نتائج إطلاقًا
+        r = requests.get("https://pixabay.com/api/videos/",
+                         params={"key": os.environ["PIXABAYKEY"], "q": "science", "per_page": 20,
+                                 "safesearch": "true"}, timeout=30)
+        picked = r.json().get("hits", [])[:len(outs)] if r.ok else []
     if not picked:
         raise RuntimeError("no clip found")
 
