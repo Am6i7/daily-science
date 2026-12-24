@@ -1,0 +1,20 @@
+name: translate-old-videos
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.translate-request']
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install google-api-python-client google-auth
+      - run: python translate.py
+        env:
+          YTCLIENTID: ${{ secrets.YTCLIENTID }}
+          YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
+          YTREFRESH: ${{ secrets.YTREFRESH }}
