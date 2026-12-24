@@ -1,15 +1,184 @@
 {
-"cvI6Qc1MhNs": ["An Animal With Nine Brains and Three Hearts #Shorts", "Meet the octopus, one of the strangest animals in the sea."],
-"QXEmo2mX3Tg": ["Are There Aliens in Our Oceans? Amazing Octopus Facts", "Discover surprising facts about the octopus and why it seems so alien."],
-"ImwigIbUyWI": ["Why Could Fresh Water Threaten Earth's Oceans? #Shorts", "What would happen to ocean life if the salt disappeared?"],
-"hU3ccKgjGuk": ["What If the Salt Vanished From the Oceans?", "How losing ocean salt would affect ships, marine life and Earth's climate."],
-"RrxDjUuftPg": ["Is the Sun Really Yellow? #Shorts", "The surprising truth about the colour of the Sun."],
-"iiTOVVE6ZGc": ["What Is the True Colour of the Sun?", "Why the Sun looks yellow to us, and what colour it really is."],
-"oCO0ffSrNzc": ["Eerie Lights Above the Clouds #Shorts", "Strange flashes that appear high above thunderstorms."],
-"X99XK1o8E2E": ["What Hides Above Violent Thunderclouds?", "A look at the unusual lights that appear above powerful storms."],
-"tw45PTf62q4": ["The Largest Water Reservoir in the Universe #Shorts", "A vast amount of water found in deep space."],
-"ANQ59vdtA14": ["The Largest Water Reservoir in the Cosmos", "The story of the enormous water cloud discovered far away in space."],
-"P_RmwhqqAP0": ["Does It Really Rain Diamonds on Other Planets?", "What scientists think happens deep inside the ice giants."],
-"kwf_ZQ-a3XU": ["When Earth Had Forests of Giant Fungi", "The towering fungus-like organisms of the ancient Earth."],
-"RwxWSnuP7GE": ["Diamond Rain on the Planets of Our Solar System", "How diamonds may form inside Uranus and Neptune."]
+ "cvI6Qc1MhNs": {
+  "en": [
+   "An Animal With Nine Brains and Three Hearts #Shorts",
+   "Meet the octopus, one of the strangest animals in the sea."
+  ],
+  "es": [
+   "Un animal con nueve cerebros y tres corazones #Shorts",
+   "Conoce al pulpo, uno de los animales más extraños del mar."
+  ],
+  "pt": [
+   "Um animal com nove cérebros e três corações #Shorts",
+   "Conheça o polvo, um dos animais mais estranhos do mar."
+  ]
+ },
+ "QXEmo2mX3Tg": {
+  "en": [
+   "Are There Aliens in Our Oceans? Amazing Octopus Facts",
+   "Discover surprising facts about the octopus and why it seems so alien."
+  ],
+  "es": [
+   "¿Hay alienígenas en nuestros océanos? El asombroso pulpo",
+   "Descubre datos sorprendentes sobre el pulpo y por qué parece de otro mundo."
+  ],
+  "pt": [
+   "Há alienígenas nos nossos oceanos? O incrível polvo",
+   "Descubra fatos surpreendentes sobre o polvo e por que ele parece de outro mundo."
+  ]
+ },
+ "ImwigIbUyWI": {
+  "en": [
+   "Why Could Fresh Water Threaten Earth's Oceans? #Shorts",
+   "What would happen to ocean life if the salt disappeared?"
+  ],
+  "es": [
+   "¿Por qué el agua dulce amenazaría los océanos? #Shorts",
+   "¿Qué pasaría con la vida marina si desapareciera la sal?"
+  ],
+  "pt": [
+   "Por que a água doce ameaçaria os oceanos? #Shorts",
+   "O que aconteceria com a vida marinha se o sal sumisse?"
+  ]
+ },
+ "hU3ccKgjGuk": {
+  "en": [
+   "What If the Salt Vanished From the Oceans?",
+   "How losing ocean salt would affect ships, marine life and Earth's climate."
+  ],
+  "es": [
+   "¿Y si desapareciera la sal de los océanos?",
+   "Cómo afectaría a los barcos, la vida marina y el clima de la Tierra."
+  ],
+  "pt": [
+   "E se o sal desaparecesse dos oceanos?",
+   "Como isso afetaria os navios, a vida marinha e o clima da Terra."
+  ]
+ },
+ "RrxDjUuftPg": {
+  "en": [
+   "Is the Sun Really Yellow? #Shorts",
+   "The surprising truth about the colour of the Sun."
+  ],
+  "es": [
+   "¿El Sol es realmente amarillo? #Shorts",
+   "La sorprendente verdad sobre el color del Sol."
+  ],
+  "pt": [
+   "O Sol é mesmo amarelo? #Shorts",
+   "A surpreendente verdade sobre a cor do Sol."
+  ]
+ },
+ "iiTOVVE6ZGc": {
+  "en": [
+   "What Is the True Colour of the Sun?",
+   "Why the Sun looks yellow to us, and what colour it really is."
+  ],
+  "es": [
+   "¿Cuál es el verdadero color del Sol?",
+   "Por qué vemos el Sol amarillo y de qué color es en realidad."
+  ],
+  "pt": [
+   "Qual é a verdadeira cor do Sol?",
+   "Por que vemos o Sol amarelo e qual é sua cor de verdade."
+  ]
+ },
+ "oCO0ffSrNzc": {
+  "en": [
+   "Eerie Lights Above the Clouds #Shorts",
+   "Strange flashes that appear high above thunderstorms."
+  ],
+  "es": [
+   "Luces inquietantes sobre las nubes #Shorts",
+   "Extraños destellos que aparecen muy por encima de las tormentas."
+  ],
+  "pt": [
+   "Luzes assustadoras acima das nuvens #Shorts",
+   "Clarões estranhos que surgem muito acima das tempestades."
+  ]
+ },
+ "X99XK1o8E2E": {
+  "en": [
+   "What Hides Above Violent Thunderclouds?",
+   "A look at the unusual lights that appear above powerful storms."
+  ],
+  "es": [
+   "¿Qué se esconde sobre las nubes de tormenta?",
+   "Las insólitas luces que aparecen sobre las tormentas más potentes."
+  ],
+  "pt": [
+   "O que se esconde acima das nuvens de tempestade?",
+   "As luzes incomuns que surgem acima de tempestades intensas."
+  ]
+ },
+ "tw45PTf62q4": {
+  "en": [
+   "The Largest Water Reservoir in the Universe #Shorts",
+   "A vast amount of water found in deep space."
+  ],
+  "es": [
+   "La mayor reserva de agua del universo #Shorts",
+   "Una enorme cantidad de agua hallada en el espacio profundo."
+  ],
+  "pt": [
+   "O maior reservatório de água do universo #Shorts",
+   "Uma enorme quantidade de água encontrada no espaço profundo."
+  ]
+ },
+ "ANQ59vdtA14": {
+  "en": [
+   "The Largest Water Reservoir in the Cosmos",
+   "The story of the enormous water cloud discovered far away in space."
+  ],
+  "es": [
+   "La mayor reserva de agua del cosmos",
+   "La historia de la enorme nube de agua descubierta en el espacio."
+  ],
+  "pt": [
+   "O maior reservatório de água do cosmos",
+   "A história da enorme nuvem de água descoberta no espaço."
+  ]
+ },
+ "P_RmwhqqAP0": {
+  "en": [
+   "Does It Really Rain Diamonds on Other Planets?",
+   "What scientists think happens deep inside the ice giants."
+  ],
+  "es": [
+   "¿De verdad llueven diamantes en otros planetas?",
+   "Lo que los científicos creen que ocurre dentro de los gigantes helados."
+  ],
+  "pt": [
+   "Chovem mesmo diamantes em outros planetas?",
+   "O que os cientistas acham que acontece dentro dos gigantes de gelo."
+  ]
+ },
+ "kwf_ZQ-a3XU": {
+  "en": [
+   "When Earth Had Forests of Giant Fungi",
+   "The towering fungus-like organisms of the ancient Earth."
+  ],
+  "es": [
+   "Cuando la Tierra tenía bosques de hongos gigantes",
+   "Los enormes organismos parecidos a hongos de la Tierra antigua."
+  ],
+  "pt": [
+   "Quando a Terra tinha florestas de fungos gigantes",
+   "Os enormes organismos semelhantes a fungos da Terra antiga."
+  ]
+ },
+ "RwxWSnuP7GE": {
+  "en": [
+   "Diamond Rain on the Planets of Our Solar System",
+   "How diamonds may form inside Uranus and Neptune."
+  ],
+  "es": [
+   "Lluvia de diamantes en los planetas del sistema solar",
+   "Cómo podrían formarse diamantes dentro de Urano y Neptuno."
+  ],
+  "pt": [
+   "Chuva de diamantes nos planetas do Sistema Solar",
+   "Como diamantes podem se formar dentro de Urano e Netuno."
+  ]
+ }
 }

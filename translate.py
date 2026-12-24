@@ -1,4 +1,4 @@
-"""يضيف عنوانًا ووصفًا بالإنجليزية للفيديوهات القديمة دون تغيير العربي."""
+"""يضيف عنوانًا ووصفًا بالإنجليزية والإسبانية والبرتغالية للفيديوهات القديمة دون تغيير العربي."""
 import json, os, re
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -11,16 +11,19 @@ creds = Credentials(None, refresh_token=os.environ["YTREFRESH"],
 yt = build("youtube", "v3", credentials=creds)
 
 done = skipped = failed = 0
-for vid, (title, desc) in json.load(open("translations.json", encoding="utf-8")).items():
+for vid, langs in json.load(open("translations.json", encoding="utf-8")).items():
     try:
         items = yt.videos().list(part="snippet,localizations", id=vid).execute()["items"]
         sn, loc = items[0]["snippet"], items[0].get("localizations", {})
-        if "en" in loc:
+        missing = [c for c in langs if c not in loc]  # لا نكتب فوق ترجمة موجودة
+        if not missing:
             skipped += 1
             continue
         # نبقي المصادر والروابط كما هي
         keep = [x for x in sn["description"].splitlines() if re.search(r"https?://|\w\.(gov|org|com|int)\b", x)]
-        loc["en"] = {"title": title, "description": "\n".join([desc, ""] + keep).strip()}
+        for code in missing:
+            title, desc = langs[code]
+            loc[code] = {"title": title, "description": "\n".join([desc, ""] + keep).strip()}
         loc["ar"] = {"title": sn["title"], "description": sn["description"]}
         snippet = {k: sn[k] for k in ("title", "description", "categoryId", "tags", "defaultAudioLanguage") if k in sn}
         snippet["defaultLanguage"] = "ar"
