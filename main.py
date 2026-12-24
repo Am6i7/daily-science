@@ -352,6 +352,13 @@ def to_wav(src, out):
     return dur(out)
 
 
+def silent_gaps(path, limit=1.5):
+    """مدد الفراغات الصامتة الأطول من limit ثانية داخل التسجيل."""
+    r = subprocess.run(["ffmpeg", "-i", str(path), "-af", f"silencedetect=noise=-40dB:d={limit}",
+                        "-f", "null", "-"], capture_output=True, text=True, errors="replace")
+    return re.findall(r"silence_duration: ([\d.]+)", r.stderr)
+
+
 gemini_voice = os.environ.get("VOICEENGINE") != "edge"
 
 
@@ -361,6 +368,9 @@ def whole_narration(scenes, D, model):
     raw, full = D / "gemini.wav", D / "gemini44.wav"
     gemini_tts(text, raw, model)
     length = to_wav(raw, full)
+    gaps = silent_gaps(full)
+    if gaps:  # فراغ صامت وسط التسجيل: نطلب صوتًا جديدًا
+        raise ValueError(f"silent gap in audio: {', '.join(gaps)}s")
     total = len(text.split())
     if not 0.15 < length / total < 1.5:  # تسجيل مبتور أو فيه كلام زائد
         raise ValueError(f"suspicious audio length {length:.1f}s")
@@ -391,12 +401,15 @@ def narrate(scenes, D):
     """صوت واحد للفيديو كله: لا نخلط بين محركين داخل الفيديو نفسه."""
     global gemini_voice
     for model in TTS_MODELS if gemini_voice else []:
-        try:
-            out = whole_narration(scenes, D, model)
-            print("voice:", model)
-            return out
-        except Exception as e:
-            print("voice failed", model, str(e)[:150])
+        for attempt in (1, 2):
+            try:
+                out = whole_narration(scenes, D, model)
+                print("voice:", model, f"(attempt {attempt}/2)")
+                return out
+            except Exception as e:
+                print("voice failed", model, f"attempt {attempt}/2:", str(e)[:150])
+                if not isinstance(e, ValueError):  # خطأ الخدمة أعاد gemini_tts محاولته أصلًا
+                    break
     gemini_voice = False
 
     out = []
@@ -822,4 +835,10 @@ if sd and sd.get("scenes"):
         s_title = (sd.get("title") or d["title"])[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay")
-        s_tags = d.get("tags", [])[:10]
+        s_tags = d.get("tags", [])[:10] + ["Shorts"]
+        sr = upload(yt, short_path, s_title, s_desc, s_tags)
+        print("short uploaded:", sr["id"])
+    except Exception as e:
+        print("short failed:", e)
+else:
+    print("no short in model output")
