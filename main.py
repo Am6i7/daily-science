@@ -264,7 +264,7 @@ def align(wav, text, length):
         print(f"aligned {sum(map(bool, times))}/{len(words)} words")
     except Exception as e:
         print("align failed:", str(e)[:150])
-    return fill(words, times, length)
+    return fill(words, times, length), sum(map(bool, times))
 
 
 tts_client = None
@@ -302,20 +302,44 @@ def to_wav(src, out):
 gemini_voice = os.environ.get("VOICEENGINE") != "edge"
 
 
+def whole_narration(scenes, D, model):
+    """طلب صوت واحد للفيديو كله (يوفر الحصة المجانية)، ثم تقسيمه على المشاهد."""
+    text = "\n\n".join(sc["narration"] for sc in scenes)
+    raw, full = D / "gemini.wav", D / "gemini44.wav"
+    gemini_tts(text, raw, model)
+    length = to_wav(raw, full)
+    total = len(text.split())
+    if not 0.15 < length / total < 1.5:  # تسجيل مبتور أو فيه كلام زائد
+        raise ValueError(f"suspicious audio length {length:.1f}s")
+    timed, matched = align(full, text, length)
+    if matched < 0.6 * total:  # لا نقسّم على توقيت غير موثوق
+        raise ValueError(f"cannot split audio: matched {matched}/{total}")
+
+    counts = [len(sc["narration"].split()) for sc in scenes]
+    cuts, k = [0.0], 0
+    for n in counts[:-1]:  # القطع في منتصف السكتة بين مشهدين
+        k += n
+        cuts.append((timed[k - 1][1] + timed[k][0]) / 2)
+    cuts.append(length)
+
+    out, k = [], 0
+    for i, n in enumerate(counts):
+        a, b = cuts[i], cuts[i + 1]
+        if b - a < 1:
+            raise ValueError("bad scene split")
+        wav = D / f"v{i}.wav"
+        sh(["ffmpeg", "-y", "-i", str(full), "-ss", f"{a:.3f}", "-to", f"{b:.3f}", str(wav)])
+        out.append((wav, [(max(0.0, x - a), max(0.0, min(y, b) - a), w) for x, y, w in timed[k:k + n]]))
+        k += n
+    return out
+
+
 def narrate(scenes, D):
     """صوت واحد للفيديو كله: لا نخلط بين محركين داخل الفيديو نفسه."""
     global gemini_voice
     for model in TTS_MODELS if gemini_voice else []:
         try:
-            out = []
-            for i, sc in enumerate(scenes):
-                raw, wav = D / f"g{i}.wav", D / f"v{i}.wav"
-                gemini_tts(sc["narration"], raw, model)
-                length = to_wav(raw, wav)
-                per_word = length / len(sc["narration"].split())
-                if not 0.15 < per_word < 1.5:  # تسجيل مبتور أو فيه كلام زائد
-                    raise ValueError(f"suspicious audio length {length:.1f}s")
-                out.append((wav, align(wav, sc["narration"], length)))
+            out = whole_narration(scenes, D, model)
             print("voice:", model)
             return out
         except Exception as e:
