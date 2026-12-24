@@ -4,6 +4,7 @@ import edge_tts
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
+from googleapiclient.errors import HttpError
 
 VOICE = "ar-SA-HamedNeural"  # الصوت الاحتياطي (edge-tts)
 GVOICE = os.environ.get("GEMINIVOICE") or "Charon"
@@ -721,24 +722,50 @@ def trim_tags(tags):
     return out
 
 
-def upload(yt, path, title, description, tags):
-    body = {
-        "snippet": {
-            "title": clean(title)[:100],
-            "description": clean(description).encode()[:5000].decode("utf-8", "ignore"),
-            "tags": trim_tags(tags),
-            "categoryId": "27",
-            "defaultLanguage": "ar",
-            "defaultAudioLanguage": "ar",
-        },
-        "status": {"privacyStatus": os.environ.get("PRIVACY") or "public", "selfDeclaredMadeForKids": False},
+def cut_bytes(s, n):
+    return clean(s).encode()[:n].decode("utf-8", "ignore")
+
+
+def localized(t_ar, d_ar, t_en, d_en):
+    """عنوان ووصف بالعربية والإنجليزية. يعيد None إن لم تتوفر الإنجليزية."""
+    if not (t_en and d_en):
+        return None
+    return {
+        "ar": {"title": clean(t_ar)[:100], "description": cut_bytes(d_ar, 5000)},
+        "en": {"title": clean(t_en)[:100], "description": cut_bytes(d_en, 5000)},
     }
-    req = yt.videos().insert(part="snippet,status", body=body,
-                             media_body=MediaFileUpload(path, chunksize=8 * 1024 * 1024, resumable=True))
-    resp = None
-    while resp is None:
-        _, resp = req.next_chunk(num_retries=5)
-    return resp
+
+
+def upload(yt, path, title, description, tags, loc=None):
+    def send(with_loc):
+        body = {
+            "snippet": {
+                "title": clean(title)[:100],
+                "description": cut_bytes(description, 5000),
+                "tags": trim_tags(tags),
+                "categoryId": "27",
+                "defaultLanguage": "ar",
+                "defaultAudioLanguage": "ar",
+            },
+            "status": {"privacyStatus": os.environ.get("PRIVACY") or "public", "selfDeclaredMadeForKids": False},
+        }
+        part = "snippet,status"
+        if with_loc:
+            body["localizations"] = loc
+            part += ",localizations"
+        req = yt.videos().insert(part=part, body=body,
+                                 media_body=MediaFileUpload(path, chunksize=8 * 1024 * 1024, resumable=True))
+        resp = None
+        while resp is None:
+            _, resp = req.next_chunk(num_retries=5)
+        return resp
+
+    if loc:
+        try:
+            return send(True)
+        except HttpError as e:
+            print("localizations rejected, uploading without them:", str(e)[:200])
+    return send(False)
 
 
 yt = None
@@ -752,6 +779,10 @@ if not DRY_RUN:
 long_path, starts, total = build_video(d["scenes"], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
 desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
         + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: Pixabay")
+desc_en = None
+if d.get("description_en"):
+    desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
+               + "\n\nVideo clips: Pixabay")
 
 
 def thumbnail():
@@ -774,7 +805,8 @@ if DRY_RUN:
     print("DRY RUN: nothing was uploaded")
     raise SystemExit(0)
 
-resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15])
+resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
+              loc=localized(d["title"], desc, d.get("title_en"), desc_en))
 print("long video uploaded:", resp["id"])
 hist.append(d["topic"])
 json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -790,10 +822,4 @@ if sd and sd.get("scenes"):
         s_title = (sd.get("title") or d["title"])[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay")
-        s_tags = d.get("tags", [])[:10] + ["Shorts"]
-        sr = upload(yt, short_path, s_title, s_desc, s_tags)
-        print("short uploaded:", sr["id"])
-    except Exception as e:
-        print("short failed:", e)
-else:
-    print("no short in model output")
+        s_tags = d.get("tags", [])[:10]
