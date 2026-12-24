@@ -635,7 +635,8 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         else:
             head, tail = ln, ""
         x = xr
-        for part, col in ((tail, acc), (head, (255, 255, 255))):
+        # right to left: the start of the line is drawn first, the last word ends up on the left
+        for part, col in ((head, (255, 255, 255)), (tail, acc)):
             if not part:
                 continue
             s = shape(part)
