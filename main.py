@@ -1,3 +1,4 @@
+import shutil
 import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib
 from google import genai
 import edge_tts
@@ -186,6 +187,8 @@ d = review(d, m)
 used_clips = set()
 verified = []  # لقطات شاهدها النموذج وقبلها، نعيد استعمالها بدل لقطة لا علاقة لها
 searches = {}
+uses = {}  # كم مرة ظهرت كل لقطة، حتى لا تتكرر الثواني نفسها
+checks_failed = []  # إن تعطل الفحص مرتين نوقفه حتى لا يتأخر النشر
 
 
 def find_videos(query, kind):
@@ -203,48 +206,110 @@ def find_videos(query, kind):
     return searches[(query, kind)]
 
 
-def watch_clips(hits, subject, say, q):
-    """يشاهد النموذج صورة من كل لقطة ويعيد المناسبة فقط (الأفضل أولًا). None إن تعذر الفحص."""
+def ask_keep(groups, subject, say, q, final=False):
+    """groups: صور كل لقطة. يعيد أرقام اللقطات المناسبة (الأفضل أولًا)، أو None إن تعذر الفحص."""
+    if not groups:
+        return []
+    if len(checks_failed) >= 2:
+        return None
     try:
         from google.genai import types
+        what = ("Each clip is shown as several frames taken from the exact seconds and crop the viewer will see. "
+                "Keep a clip only if the right thing is clearly visible in every frame, not cut off by the crop."
+                if final else "Each clip is shown as one preview frame.")
         parts = [f"You pick stock footage for a science video. Main subject of the whole video: {subject}. "
-                 f"The narrator says in this scene (Arabic): {say}\nIntended shot: {q}\n"
-                 "Numbered still frames of candidate clips follow. Keep a clip only if a viewer would agree it "
-                 "fits: it clearly shows the main subject, or it shows exactly the thing this sentence talks "
-                 "about. Never keep a different animal or a different object in place of the main subject. "
-                 "Reject clips with text, logos or green screen. "
-                 'Reply with JSON only: {"keep": [numbers, best first]} (empty list if none fits).']
-        shown = []
-        for h in hits:
-            v = h["videos"]
-            link = next((v[k]["thumbnail"] for k in ("tiny", "small", "medium")
-                         if v.get(k, {}).get("thumbnail")), None)
-            if not link:
-                continue
-            pic = requests.get(link, timeout=60)
-            if not pic.ok:
-                continue
-            parts += [f"Clip {len(shown)}:", types.Part.from_bytes(data=pic.content, mime_type="image/jpeg")]
-            shown.append(h)
-        if not shown:
-            print("clip check skipped: no preview images")
-            return None
+                 f"The narrator says in this scene (Arabic): {say}\nIntended shot: {q}\n{what}\n"
+                 "A clip fits only if a viewer would agree: it clearly shows the main subject, or it shows exactly "
+                 "the thing this sentence talks about. Never keep a different animal or a different object in "
+                 "place of the main subject. Reject blurry or very dark clips, text, logos and green screen. "
+                 'Reply with JSON only: {"keep": [clip numbers, best first]} (empty list if none fits).']
+        for i, pics in enumerate(groups):
+            parts.append(f"Clip {i}:")
+            parts += [types.Part.from_bytes(data=pic, mime_type="image/jpeg") for pic in pics]
         for attempt, model in enumerate(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", m]):
             try:
                 r = client.models.generate_content(model=model, contents=parts,
                                                    config={"response_mime_type": "application/json"})
-                keep = json.loads(r.text)["keep"]
-                return [shown[i] for i in dict.fromkeys(int(k) for k in keep) if 0 <= i < len(shown)]
+                keep = [int(k) for k in json.loads(r.text)["keep"]]
+                return [i for i in dict.fromkeys(keep) if 0 <= i < len(groups)]
             except Exception as e:
                 print("clip check failed", model, str(e)[:100])
-                time.sleep(15 * (attempt + 1))
+                time.sleep(10 * (attempt + 1))
     except Exception as e:
         print("clip check skipped:", str(e)[:120])
+    checks_failed.append(1)
     return None
 
 
+def preview(h):
+    for k in ("tiny", "small", "medium"):
+        link = h["videos"].get(k, {}).get("thumbnail")
+        if link:
+            try:
+                r = requests.get(link, timeout=60)
+                if r.ok:
+                    return r.content
+            except Exception:
+                pass
+    return None
+
+
+def segment(h):
+    """ينزّل اللقطة ويقص منها ثواني لم تُعرض من قبل."""
+    cache = W / "clips"
+    cache.mkdir(exist_ok=True)
+    raw = cache / f"{h['id']}.mp4"
+    if not raw.exists():
+        v = h["videos"]
+        link = next(v[k]["url"] for k in ("large", "medium", "small", "tiny") if v.get(k, {}).get("url")
+                    and (k != "large" or v[k].get("width", 9999) <= 1920))
+
+        def download():
+            r = requests.get(link, timeout=120)
+            r.raise_for_status()
+            raw.write_bytes(r.content)
+
+        retry(download)
+    start = uses.get(h["id"], 0) * 5.0
+    if start + 4 > h.get("duration", 0):
+        start = 0.0
+    seg = cache / f"{h['id']}_{int(start)}.mp4"
+    sh(["ffmpeg", "-y", "-ss", f"{start:.2f}", "-i", str(raw), "-t", "6", "-an",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", str(seg)])
+    return seg
+
+
+def frames_of(seg, vertical):
+    """صور من المقطع بالقص نفسه الذي سيظهر به في الفيديو."""
+    w, h = (360, 640) if vertical else (640, 360)
+    pics = []
+    for k, t in enumerate((0.2, 1.8, 3.4)):
+        f = seg.with_name(f"{seg.stem}_{w}_{k}.jpg")
+        try:
+            sh(["ffmpeg", "-y", "-ss", str(t), "-i", str(seg), "-frames:v", "1",
+                "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}", str(f)])
+            pics.append(f.read_bytes())
+        except Exception:
+            pass
+    return pics
+
+
+def photo_segment(subject, vertical):
+    """صورة حقيقية للموضوع بدل لقطة لا علاقة لها. الحركة تضاف عند التركيب."""
+    seg = W / f"photo_{int(vertical)}.mp4"
+    if not seg.exists():
+        photo = pixabay_photo(subject, vertical=vertical, subject=subject)
+        if photo is None:
+            return None
+        photo.save(W / "photo.jpg", quality=95)
+        sh(["ffmpeg", "-y", "-loop", "1", "-i", str(W / "photo.jpg"), "-t", "6", "-r", str(FPS),
+            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
+            "-c:v", "libx264", "-preset", "ultrafast", str(seg)])
+    return seg
+
+
 def pixabay(q, outs, vertical=False, say=""):
-    """ينزّل لقطة لكل مسار في outs. لا تُقبل لقطة إلا إن أظهرت موضوع الفيديو أو ما يقال في المشهد."""
+    """يضع لقطة في كل مسار من outs. لا تُقبل لقطة إلا إن أظهرت موضوع الفيديو أو ما يقال في المشهد."""
     subject = (d.get("subject_en") or d.get("thumb_query_en") or q).strip()
 
     def stems(text):
@@ -262,38 +327,59 @@ def pixabay(q, outs, vertical=False, say=""):
                     found.setdefault(h["id"], h)
         return sorted(found.values(), key=score, reverse=True)[:limit]
 
-    # مرشحون من وصف المشهد، ومرشحون من موضوع الفيديو نفسه
+    def cut(h):
+        try:
+            return segment(h)
+        except Exception as e:
+            print("clip download failed:", str(e)[:100])
+            return None
+
+    # الفحص الأول على صور المعاينة: مرشحون من وصف المشهد ومن موضوع الفيديو نفسه
     own = best([(q, "film"), (q, "all")], 8, used_clips)
     main = best([(subject, "film"), (subject, "all")], 16 - len(own), used_clips | {h["id"] for h in own})
     need = len(outs)
-    keep = watch_clips(own + main, subject, say, q)
+    shown = [(h, pic) for h in own + main if (pic := preview(h))]
+    keep = ask_keep([[pic] for _, pic in shown], subject, say, q) if shown else None
     if keep is None:  # تعذر الفحص: لا نقبل إلا لقطة وسومها تحمل موضوع الفيديو
-        keep = [h for h in own + main if stems(subject) <= stems(h.get("tags", ""))]
-    picked = keep[:need]
-    verified.extend(h for h in picked if h["id"] not in {v["id"] for v in verified})
-    print(f"clips '{q}': checked {len(own + main)}, kept {len(keep)}, need {need}")
-    if len(picked) < need:  # نكمل بلقطات مقبولة من مشاهد سابقة
-        spare = [h for h in verified if h["id"] not in {x["id"] for x in picked}]
-        picked += random.sample(spare, min(need - len(picked), len(spare)))
-    if not picked:
-        picked = best([(subject, "all")], need, set()) or best([(q, "all"), ("science", "all")], need, set())
+        short_list = [h for h in own + main if stems(subject) <= stems(h.get("tags", ""))]
+    else:
+        short_list = [shown[i][0] for i in keep]
+
+    # الفحص الثاني على الثواني التي ستظهر فعلًا
+    ready = [(h, seg) for h in short_list[:need + 3] if (seg := cut(h))]
+    final = None
+    if keep is not None:
+        final = ask_keep([frames_of(seg, vertical) for _, seg in ready], subject, say, q, final=True)
+    chosen = ready[:need] if final is None else [ready[i] for i in final][:need]
+    print(f"clips '{q}': checked {len(shown)}, preview ok {len(short_list)}, "
+          f"final ok {len(chosen)}, need {need}")
+    verified.extend(h for h, _ in chosen if h["id"] not in {v["id"] for v in verified})
+
+    if len(chosen) < need:  # لقطات مقبولة من مشاهد سابقة، بثوانٍ مختلفة
+        spare = [h for h in verified if h["id"] not in {x["id"] for x, _ in chosen}]
+        for h in random.sample(spare, min(need - len(chosen), len(spare))):
+            if seg := cut(h):
+                chosen.append((h, seg))
+    for h, _ in chosen:
+        used_clips.add(h["id"])
+        uses[h["id"]] = uses.get(h["id"], 0) + 1
+    segs = [seg for _, seg in chosen]
+    if len(segs) < need:
+        try:
+            if photo := photo_segment(subject, vertical):
+                segs.append(photo)
+                print("clips: added a photo of", subject)
+        except Exception as e:
+            print("photo fallback failed:", str(e)[:100])
+    if not segs:  # آخر حل حتى لا يضيع فيديو اليوم
+        pool = best([(subject, "all"), (q, "all"), ("science", "all")], need, set())
+        segs = [seg for h in pool if (seg := cut(h))]
         print("clips: nothing verified, using search results for", subject)
-    used_clips.update(h["id"] for h in picked)
-    if not picked:
+    if not segs:
         raise RuntimeError("no clip found")
 
     for i, out in enumerate(outs):
-        v = picked[i % len(picked)]["videos"]
-        link = next(v[k]["url"] for k in ("large", "medium", "small", "tiny") if v.get(k, {}).get("url")
-                    and (k != "large" or v[k].get("width", 9999) <= 1920))
-
-        def download():
-            r = requests.get(link, timeout=120)
-            r.raise_for_status()
-            pathlib.Path(out).write_bytes(r.content)
-
-        retry(download)
-    return picked[:need]
+        shutil.copy(segs[i % len(segs)], out)
 
 
 async def tts(t, p):

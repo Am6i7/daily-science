@@ -1,38 +1,47 @@
-"""يجرّب اختيار اللقطات من main.py على موضوع الأخطبوط دون صنع فيديو، ويحفظ صورة لما اختير."""
-import ast, io, json, os, pathlib, random, re, subprocess, time
-import requests
-from PIL import Image, ImageDraw
-from google import genai
+"""يصنع Short تجريبيًا بدوال main.py ولقطات حقيقية (بصوت صامت)، ثم يحفظ صورًا مما سيراه المشاهد."""
+import ast, os, pathlib, subprocess
+from PIL import Image
 
-g = {"requests": requests, "json": json, "random": random, "re": re, "os": os, "pathlib": pathlib, "time": time,
-     "d": {"subject_en": "octopus"}, "client": genai.Client(api_key=os.environ["GEMINIAPIKEY"]),
-     "m": "gemini-3.5-flash-lite"}
-src = open("main.py", encoding="utf-8").read()
-for n in ast.parse(src).body:
-    name = getattr(n, "name", "") or getattr(getattr(n, "targets", [None])[0], "id", "")
-    if name in ("retry", "used_clips", "verified", "searches", "find_videos", "watch_clips", "pixabay"):
-        exec(ast.get_source_segment(src, n), g)
+g = {"__name__": "clips_test"}
+keep = {"W", "LONG", "LONG_STYLE", "SHORT_STYLE", "FPS", "client", "used_clips", "verified",
+        "searches", "uses", "checks_failed"}
+for n in ast.parse(open("main.py", encoding="utf-8").read()).body:
+    names = {getattr(t, "id", "") for t in getattr(n, "targets", [])}
+    if isinstance(n, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef)) or names & keep:
+        exec(compile(ast.Module([n], []), "main.py", "exec"), g)
+g["m"], g["d"] = "gemini-3.5-flash-lite", {"subject_en": "octopus"}
 
 # أوصاف عامة مقصودة: هي التي جلبت السلحفاة والأسماك
-scenes = [("للأخطبوط ثلاثة قلوب تضخ الدم في جسمه", "underwater sea creature"),
-          ("دمه أزرق لأنه يعتمد على النحاس لا الحديد", "blue blood cells"),
-          ("معظم خلاياه العصبية موجودة في أذرعه لا في رأسه", "brain neurons network"),
-          ("يغيّر لونه وملمسه ليختفي بين الصخور", "coral reef animals"),
-          ("يستطيع المرور من فتحة ضيقة لأنه بلا عظام", "deep ocean fish")]
+scenes = [{"narration": say, "visual_query_en": q} for say, q in [
+    ("للأخطبوط ثلاثة قلوب تضخ الدم في جسمه", "underwater sea creature"),
+    ("دمه أزرق لأنه يعتمد على النحاس لا الحديد", "blue blood cells"),
+    ("معظم خلاياه العصبية موجودة في أذرعه لا في رأسه", "brain neurons network"),
+    ("يغيّر لونه وملمسه ليختفي بين الصخور", "coral reef animals"),
+    ("يستطيع المرور من فتحة ضيقة لأنه بلا عظام", "deep ocean fish")]]
+
+
+def silent(scenes, D):
+    out = []
+    for i, sc in enumerate(scenes):
+        f = D / f"raw{i}.wav"
+        g["sh"](["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "5", str(f)])
+        words = sc["narration"].split()
+        out.append((f, [(k * 0.6, k * 0.6 + 0.5, w) for k, w in enumerate(words)]))
+    return out
+
+
+g["narrate"] = silent
+final, _, total = g["build_video"](scenes, "short", 1080, 1920, g["SHORT_STYLE"], 3, cut=2.8)
 os.makedirs("clips", exist_ok=True)
-rows = []
-for i, (say, q) in enumerate(scenes):
-    picked = g["pixabay"](q, [f"/tmp/c{i}_{j}.mp4" for j in range(4)], say=say)
-    cells = []
-    for h in picked:
-        v = h["videos"]
-        pic = requests.get(v["tiny"]["thumbnail"], timeout=60)
-        cells.append(Image.open(io.BytesIO(pic.content)).convert("RGB").resize((320, 180)))
-        print("  scene", i + 1, h["id"], h.get("tags", ""))
-    rows.append(cells)
-sheet = Image.new("RGB", (1300, 190 * len(rows)), "white")
-for r, cells in enumerate(rows):
-    ImageDraw.Draw(sheet).text((4, 190 * r + 80), str(r + 1), fill="black")
-    for c, im in enumerate(cells):
-        sheet.paste(im, (20 + c * 320, 190 * r + 5))
+cells = []
+for k in range(int(total // 2.5)):
+    f = f"/tmp/f{k}.jpg"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(1.2 + k * 2.5), "-i", final,
+                    "-frames:v", "1", "-vf", "scale=216:384", f], check=True)
+    cells.append(Image.open(f))
+sheet = Image.new("RGB", (5 * 222, ((len(cells) + 4) // 5) * 390), "white")
+for k, im in enumerate(cells):
+    sheet.paste(im, ((k % 5) * 222, (k // 5) * 390))
 sheet.save("clips/sheet.jpg", quality=85)
+# نتأكد أن بديل الصورة يعمل
+print("photo fallback:", g["photo_segment"]("octopus", True), "| video seconds:", round(total, 1))
