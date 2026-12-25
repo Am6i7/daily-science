@@ -1,5 +1,5 @@
 """render: يصنع الصور المصغرة المصححة في مجلد thumbs. upload: يرفعها إلى يوتيوب."""
-import ast, io, json, os, pathlib, random, re, subprocess, sys
+import ast, io, json, os, pathlib, random, re, subprocess, sys, time
 
 items = json.load(open("thumbs.json", encoding="utf-8"))
 out = pathlib.Path("thumbs")
@@ -31,6 +31,7 @@ if sys.argv[1] == "render":
         if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
             g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
         print("rendered", vid)
+        time.sleep(35)  # Pixabay يحدّ عدد الطلبات في الدقيقة
 else:
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
