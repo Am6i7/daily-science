@@ -90,6 +90,19 @@ def check(x):
     for sc in x["scenes"]:
         if not sc.get("narration", "").strip() or not sc.get("visual_query_en"):
             raise ValueError("incomplete scene")
+    short_scenes = (x.get("short") or {}).get("scenes") or []
+    if short_scenes:
+        if not 4 <= len(short_scenes) <= 5:
+            raise ValueError("Short must contain 4 to 5 scenes")
+        if any(not sc.get("narration", "").strip() or not sc.get("visual_query_en")
+               for sc in short_scenes):
+            raise ValueError("incomplete Short scene")
+        short_words = sum(len(sc["narration"].split()) for sc in short_scenes)
+        if not 50 <= short_words <= 60:
+            raise ValueError(f"Short must contain 50 to 60 words, got {short_words}")
+        first_sentence = re.split(r"[.!؟?؛]", short_scenes[0]["narration"].strip(), maxsplit=1)[0]
+        if not first_sentence or len(first_sentence.split()) > 8:
+            raise ValueError("Short opening sentence must contain no more than 8 words")
     return x
 
 
@@ -992,17 +1005,41 @@ def short_thumbnail(sd):
                       accent=d.get("thumb_accent"), photo_query=queries, vertical=True, subject=d["topic"])
 
 
+SHORT_MAX_SECONDS = 48.0
+
+
 def short_video(sd):
-    return build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3, cut=2.8, hook=sd.get("hook_text"))[0]
+    path = build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3,
+                       cut=2.8, hook=sd.get("hook_text"))[0]
+    seconds = dur(path)
+    print(f"Short duration: {seconds:.1f}s (maximum {SHORT_MAX_SECONDS:.0f}s)")
+    if seconds > SHORT_MAX_SECONDS:
+        raise ValueError(
+            f"Short duration {seconds:.1f}s exceeds {SHORT_MAX_SECONDS:.0f}s; "
+            "the Short will not be uploaded."
+        )
+    return path
 
 
 sd = d.get("short")
+short_path = None
+short_error = None
+if sd and sd.get("scenes"):
+    try:
+        # Render and validate the Short before uploading either video.
+        short_path = short_video(sd)
+    except Exception as e:
+        short_error = e
+        print("short preflight failed:", str(e)[:250])
+
 if DRY_RUN:
     pathlib.Path("metadata.json").write_text(
         json.dumps({**d, "final_description": desc}, ensure_ascii=False, indent=1), encoding="utf-8")
     print("thumbnail:", thumbnail())
-    if sd and sd.get("scenes"):
-        print("short:", short_video(sd))
+    if short_path:
+        print("short:", short_path)
+    elif short_error:
+        print("short not ready:", str(short_error)[:250])
     print("DRY RUN: nothing was uploaded")
     raise SystemExit(0)
 
@@ -1021,9 +1058,8 @@ try:
 except Exception as e:
     print("thumbnail failed:", e)
 
-if sd and sd.get("scenes"):
+if short_path:
     try:
-        short_path = short_video(sd)
         s_title = (sd.get("title") or d["title"])[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay")
@@ -1048,5 +1084,7 @@ if sd and sd.get("scenes"):
             print("short thumbnail failed:", e)
     except Exception as e:
         print("short failed:", e)
+elif sd and sd.get("scenes"):
+    print("Short skipped: it failed the duration preflight and was not uploaded.")
 else:
     print("no short in model output")
