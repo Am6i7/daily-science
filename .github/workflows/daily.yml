@@ -24,6 +24,9 @@ jobs:
       - run: python main.py
         env:
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+          YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH_EDIT: ${{ secrets.YTREFRESH_EDIT }}
           PIXABAYKEY: ${{ secrets.PIXABAYKEY }}
           PEXELSKEY: ${{ secrets.PEXELSKEY }}
           YTCLIENTID: ${{ secrets.YTCLIENTID }}

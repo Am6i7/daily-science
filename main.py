@@ -37,6 +37,52 @@ PROMPT = (open("prompt.txt", encoding="utf-8").read()
           .replace("NARRATIVE_STYLE", STYLES[len(hist) % len(STYLES)]))
 
 
+def channel_lessons():
+    """يقرأ مشاهدات الفيديوهات السابقة ليميل الكاتب إلى ما ينجح. أي خلل لا يوقف فيديو اليوم."""
+    env = os.environ
+    suffix = "_EDIT" if env.get("YTREFRESH_EDIT") else ""  # مفتاح التعديل يملك صلاحية القراءة
+    try:
+        api = build("youtube", "v3", credentials=Credentials(
+            None, refresh_token=env["YTREFRESH" + suffix], client_id=env["YTCLIENTID" + suffix],
+            client_secret=env["YTCLIENTSECRET" + suffix], token_uri="https://oauth2.googleapis.com/token"))
+        mine = api.channels().list(part="contentDetails", mine=True).execute()["items"][0]
+        ids = [i["contentDetails"]["videoId"] for i in api.playlistItems().list(
+            part="contentDetails", playlistId=mine["contentDetails"]["relatedPlaylists"]["uploads"],
+            maxResults=50).execute()["items"]]
+        videos = api.videos().list(part="snippet,statistics,status", id=",".join(ids)).execute()["items"]
+    except Exception as e:
+        print("channel stats skipped:", type(e).__name__, str(e)[:150])
+        return ""
+    now = datetime.now(timezone.utc)
+    groups = {"الفيديوهات الطويلة": [], "الـShorts": []}
+    for v in videos:
+        age = (now - datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00"))).total_seconds() / 86400
+        # نتجاهل غير المنشور وما لم يمر عليه يوم، فأرقامه لا تقارن
+        if v["status"].get("privacyStatus") != "public" or age < 1:
+            continue
+        title = v["snippet"]["title"]
+        kind = "الـShorts" if "#Shorts" in title else "الفيديوهات الطويلة"
+        groups[kind].append((int(v.get("statistics", {}).get("viewCount", 0)), title.replace("#Shorts", "").strip()))
+    lines = []
+    for kind, rows in groups.items():
+        if len(rows) < 4:  # عينة أصغر من هذا لا تدل على شيء
+            continue
+        rows.sort(reverse=True)
+        k = min(3, len(rows) // 2)
+        lines.append(f"{kind} الأكثر مشاهدة: " + " | ".join(f"{t} ({n})" for n, t in rows[:k]))
+        lines.append(f"{kind} الأقل مشاهدة: " + " | ".join(f"{t} ({n})" for n, t in rows[-k:]))
+    if not lines:
+        print("channel stats: not enough videos yet")
+        return ""
+    print("channel stats used:", len(videos), "videos")
+    return ("\n\n## أداء القناة (العناوين وعدد المشاهدات)\n" + "\n".join(lines)
+            + "\nاستفد من نوع المواضيع وأسلوب العناوين الأكثر مشاهدة في اختيارك، دون تكرار أي موضوع سابق، "
+              "ودون مبالغة أو تضحية بالدقة العلمية. العينة صغيرة، فاعتبرها إشارة لا قاعدة.")
+
+
+PROMPT += channel_lessons()
+
+
 def sh(a):
     r = subprocess.run(a, capture_output=True, text=True, errors="replace")
     if r.returncode != 0:
