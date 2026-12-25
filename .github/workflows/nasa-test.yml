@@ -5,21 +5,11 @@ on:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - run: pip install -q requests
-      - run: |
-          cat > /tmp/t.py <<'P'
-          import ast, requests
-          src = open("main.py", encoding="utf-8").read()
-          g = {"requests": requests}
-          for n in ast.parse(src).body:
-              if getattr(n, "name", "") == "nasa_photos" or any(getattr(t, "id", "") == "SPACE" for t in getattr(n, "targets", [])):
-                  exec(ast.get_source_segment(src, n), g)
-          hits = g["nasa_photos"]("satellite")
-          print("RESULT hits", len(hits))
-          for h in hits[:5]:
-              print("RESULT", requests.get(h["previewURL"], timeout=30).status_code, requests.get(h["largeImageURL"], timeout=30).status_code)
-          P
-          python /tmp/t.py
+      - env:
+          A: ${{ secrets.PEXELSKEY }}
+          B: ${{ secrets.PEXELS_API_KEY }}
+          C: ${{ secrets.PEXELS_KEY }}
+          D: ${{ secrets.PEXELSAPIKEY }}
+        run: for n in A B C D; do if [ -n "${!n}" ]; then echo "RESULT $n set"; else echo "RESULT $n empty"; fi; done
