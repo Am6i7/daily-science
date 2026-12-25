@@ -25,13 +25,20 @@ if sys.argv[1] == "render":
     # Gemini يختار أنسب صورة، كما في main.py
     from google import genai
     g["client"], g["m"] = genai.Client(api_key=os.environ["GEMINIAPIKEY"]), "gemini-3.8-flash"
+    g["time"] = time
+    missing = 0
     for vid, (text, query, subject) in items.items():
-        g["make_thumb"](text, out=str(out / f"{vid}.jpg"), photo_query=query,
-                        vertical=vid in shorts, subject=subject)
-        if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
-            g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
-        print("rendered", vid)
-        time.sleep(35)  # Pixabay يحدّ عدد الطلبات في الدقيقة
+        try:  # فشل صورة واحدة لا يضيّع الباقي
+            g["make_thumb"](text, out=str(out / f"{vid}.jpg"), photo_query=query,
+                            vertical=vid in shorts, subject=subject)
+            if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
+                g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
+            print("rendered", vid)
+        except Exception as e:
+            missing += 1
+            print("failed", vid, str(e)[:150])
+        time.sleep(20)  # Pixabay يحدّ عدد الطلبات في الدقيقة
+    print("missing:", missing)
 else:
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build

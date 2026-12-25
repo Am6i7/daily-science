@@ -580,7 +580,7 @@ def best_photo(hits, subject):
                    "subject of the topic, without text, green screen or unrelated objects. "
                    'Reply with JSON only: {"best": number, starting at 0}']
         for h in hits:
-            pic = requests.get(h["webformatURL"], timeout=60)
+            pic = requests.get(h["previewURL"], timeout=60)
             pic.raise_for_status()
             parts.append(types.Part.from_bytes(data=pic.content, mime_type="image/jpeg"))
         for model in dict.fromkeys([m, "gemini-3.5-flash-lite"]):  # بديل عند ازدحام النموذج
@@ -614,7 +614,13 @@ def pixabay_photo(q, vertical=False, subject=None):
     hits = sorted(r.json().get("hits", []), key=score, reverse=True)
     if not hits:
         return None
-    pic = requests.get(best_photo(hits, subject or q)["largeImageURL"], timeout=60)
+    url = best_photo(hits, subject or q)["largeImageURL"]
+    for attempt in range(4):
+        pic = requests.get(url, timeout=60)
+        if pic.status_code != 429 or attempt == 3:
+            break
+        print("pixabay busy, waiting")
+        time.sleep(40 * (attempt + 1))
     pic.raise_for_status()
     return Image.open(io.BytesIO(pic.content)).convert("RGB")
 
