@@ -1,8 +1,8 @@
-name: apply-fixes
+name: check-titles
 on:
   workflow_dispatch:
   push:
-    paths: ['.apply-request']
+    paths: ['.check-request']
 permissions:
   contents: write
 jobs:
@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install google-api-python-client google-auth
-      - run: python apply.py
+      - run: python check.py
         env:
           YTCLIENTID: ${{ secrets.YTCLIENTID_EDIT }}
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET_EDIT }}
@@ -24,6 +24,6 @@ jobs:
           git config user.name bot
           git config user.email bot@example.com
           git add check_result.json
-          git commit -m "apply result"
+          git commit -m "title check result"
           git pull --rebase
           git push
