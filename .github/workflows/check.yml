@@ -1,0 +1,29 @@
+name: check-titles
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.check-request']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install google-api-python-client google-auth
+      - run: python check.py
+        env:
+          YTCLIENTID: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH: ${{ secrets.YTREFRESH_EDIT }}
+      - run: |
+          git config user.name bot
+          git config user.email bot@example.com
+          git add check_result.json
+          git commit -m "title check result"
+          git pull --rebase
+          git push
