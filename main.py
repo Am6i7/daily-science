@@ -601,7 +601,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     for i, (sc, (raw, timed)) in enumerate(zip(scenes, narrate(scenes, D))):
         aw = D / f"p{i}.wav"
         voice = dur(raw)
-        frames = int((voice + 0.35) * FPS) + 1
+        # شاشة النهاية 6 ثوانٍ على الأقل، لتتسع لزر الاشتراك الذي يضاف من يوتيوب
+        frames = int(max(voice + 0.35, 6 if sc.get("outro") else 0) * FPS) + 1
         L = frames / FPS
         # صمت قصير في نهاية المشهد، بطول يطابق إطارات الصورة تمامًا
         sh(["ffmpeg", "-y", "-i", str(raw), "-af", "apad", "-t", f"{L:.5f}", str(aw)])
@@ -623,6 +624,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
             videos.append(f"file '{o.name}'")
 
         events += karaoke(timed, t0, L, per_chunk)
+        if sc.get("outro"):
+            events.append((t0, t0 + L, "Hook", "اشترك وفعّل الجرس"))
         starts.append(t0)
         t0 += L
 
@@ -963,7 +966,11 @@ if not DRY_RUN:
                         token_uri="https://oauth2.googleapis.com/token")
     yt = build("youtube", "v3", credentials=creds)
 
-long_path, starts, total = build_video(d["scenes"], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
+# نهاية الفيديو الطويل: دعوة للاشتراك بصوت المعلّق نفسه (لا تضاف للـShort حتى يبقى حلقة متصلة)
+outro = {"narration": "اشْتَرِكُوا فِي الْقَنَاةِ، وَفَعِّلُوا الْجَرَسَ، لِيَصِلَكُمْ كُلُّ جَدِيدٍ.",
+         "visual_query_en": d.get("subject_en") or d.get("thumb_query_en") or d["scenes"][-1]["visual_query_en"],
+         "outro": True}
+long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
 desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
         + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: Pixabay")
 desc_en = None
