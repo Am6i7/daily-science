@@ -26,6 +26,11 @@ if sys.argv[1] == "render":
     from google import genai
     g["client"], g["m"] = genai.Client(api_key=os.environ["GEMINIAPIKEY"]), "gemini-3.8-flash"
     g["time"] = time
+    def publish():  # نحفظ أولاً بأول في فرع المعاينة، فلا يضيع شيء إن توقفت المهمة
+        for cmd in (["git", "add", "-f", "thumbs"], ["git", "commit", "-qm", "thumbnail preview"],
+                    ["git", "push", "-qf", "origin", "HEAD:thumbs-preview"]):
+            subprocess.run(cmd, check=False)
+
     missing = 0
     for vid, (text, query, subject) in items.items():
         try:  # فشل صورة واحدة لا يضيّع الباقي
@@ -33,7 +38,8 @@ if sys.argv[1] == "render":
                             vertical=vid in shorts, subject=subject)
             if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
                 g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
-            print("rendered", vid)
+            print(time.strftime("%H:%M:%S"), "rendered", vid)
+            publish()
         except Exception as e:
             missing += 1
             print("failed", vid, str(e)[:150])
