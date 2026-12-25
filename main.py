@@ -961,7 +961,7 @@ def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
     return loc
 
 
-PUBLISH_UTC = (15, 30)  # 6:30 مساءً بتوقيت اليمن والسعودية
+PUBLISH_UTC = (15, 0)  # 6:00 مساءً بتوقيت اليمن والسعودية
 
 
 def publish_status():
