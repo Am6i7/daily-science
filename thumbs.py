@@ -9,7 +9,8 @@ if sys.argv[1] == "render":
     g = {"re": re, "requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess, "ai_art": None}
     src = open("main.py", encoding="utf-8").read()
     for n in ast.parse(src).body:  # نستعير دالتي الصورة من main.py دون تشغيله
-        if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo"):
+        if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo", "nasa_photos") or any(
+                getattr(t, "id", "") == "SPACE" for t in getattr(n, "targets", [])):
             exec(ast.get_source_segment(src, n), g)
     out.mkdir(exist_ok=True)
     shorts = {"cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4"}

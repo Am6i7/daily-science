@@ -19,6 +19,7 @@ LONG = W / "long"
 LONG_STYLE = (64, 5, 80)
 SHORT_STYLE = (128, 9, 500)
 FPS = 30
+CREDITS = "Pixabay, NASA" + (", Pexels" if os.environ.get("PEXELSKEY") else "")
 DRY_RUN = os.environ.get("DRY_RUN") == "true"  # يصنع الفيديو ولا ينشره
 
 # أسلوب مختلف كل يوم حتى لا تبدو الفيديوهات نسخة من قالب واحد
@@ -198,6 +199,64 @@ uses = {}  # كم مرة ظهرت كل لقطة، حتى لا تتكرر الث�
 checks_failed = []  # إن تعطل الفحص مرتين نوقفه حتى لا يتأخر النشر
 
 
+def pexels_videos(query):
+    """لقطات Pexels بشكل نتائج Pixabay نفسه. تعمل فقط إن أضيف مفتاح PEXELSKEY."""
+    key = os.environ.get("PEXELSKEY")
+    if not key:
+        return []
+    try:
+        r = requests.get("https://api.pexels.com/videos/search", headers={"Authorization": key},
+                         params={"query": query[:100], "per_page": 30}, timeout=30)
+        if not r.ok:
+            print("pexels HTTP", r.status_code)
+            return []
+        out = []
+        for v in r.json().get("videos", []):
+            files = [f for f in v.get("video_files", []) if f.get("file_type") == "video/mp4"
+                     and max(f.get("width") or 9999, f.get("height") or 9999) <= 1920]
+            if not files or v.get("duration", 0) < 4:
+                continue
+            best = max(files, key=lambda f: (f.get("width") or 0) * (f.get("height") or 0))
+            # رابط الصفحة يحمل وصف اللقطة: .../video/a-satellite-in-space-123/
+            words = v.get("url", "").rstrip("/").split("/")[-1].replace("-", " ")
+            out.append({"id": f"px{v['id']}", "duration": v["duration"], "tags": words,
+                        "videos": {"medium": {"url": best["link"], "width": best.get("width"),
+                                              "thumbnail": v.get("image")}}})
+        return out
+    except Exception as e:
+        print("pexels failed:", type(e).__name__)
+        return []
+
+
+SPACE = {"space", "satellite", "planet", "galaxy", "star", "stars", "sun", "moon", "earth", "mars", "jupiter",
+         "saturn", "neptune", "uranus", "venus", "mercury", "nebula", "comet", "asteroid", "astronaut",
+         "rocket", "telescope", "orbit", "universe", "aurora"}
+
+
+def nasa_photos(q):
+    """صور NASA للمواضيع الفضائية، بشكل نتائج Pixabay نفسه. لا تحتاج مفتاحًا."""
+    if not SPACE & set(q.lower().split()):
+        return []
+    try:
+        r = requests.get("https://images-api.nasa.gov/search",
+                         params={"q": q[:100], "media_type": "image", "page_size": 12}, timeout=30)
+        if not r.ok:
+            print("nasa HTTP", r.status_code)
+            return []
+        out = []
+        for item in r.json()["collection"]["items"]:
+            data, links = item["data"][0], item.get("links") or []
+            thumb = next((x["href"] for x in links if x.get("href", "").endswith("~thumb.jpg")), None)
+            if thumb:
+                out.append({"id": "nasa-" + data["nasa_id"], "tags": ", ".join(data.get("keywords") or []),
+                            "previewURL": thumb.replace(" ", "%20"),
+                            "largeImageURL": thumb.replace(" ", "%20").replace("~thumb.jpg", "~medium.jpg")})
+        return out
+    except Exception as e:
+        print("nasa failed:", type(e).__name__)
+        return []
+
+
 def find_videos(query, kind):
     if (query, kind) not in searches:
         def search():
@@ -209,7 +268,10 @@ def find_videos(query, kind):
                 raise RuntimeError(f"pixabay HTTP {r.status_code}")
             return r.json().get("hits", [])
 
-        searches[(query, kind)] = [h for h in retry(search) if h.get("duration", 0) >= 4]
+        found = [h for h in retry(search) if h.get("duration", 0) >= 4]
+        if kind == "film":  # مرة واحدة لكل عبارة بحث
+            found += pexels_videos(query)
+        searches[(query, kind)] = found
     return searches[(query, kind)]
 
 
@@ -769,6 +831,9 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
         return len(wanted & {w.strip().rstrip("s") for w in h.get("tags", "").lower().replace(",", " ").split()})
 
     hits = sorted(r.json().get("hits", []), key=score, reverse=True)
+    nasa = sorted(nasa_photos(q), key=score, reverse=True)
+    if nasa:  # نخلطها مع Pixabay ليختار النموذج الأنسب
+        hits = [h for pair in zip(nasa, hits) for h in pair] + nasa[len(hits):] + hits[len(nasa):]
     if skip is not None:
         hits = [h for h in hits if h.get("id") not in skip]
     if not hits:
@@ -1022,11 +1087,11 @@ outro = {"narration": "اشْتَرِكُوا فِي الْقَنَاةِ، وَ
          "outro": True}
 long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
 desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
-        + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: Pixabay")
+        + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
 desc_en = None
 if d.get("description_en"):
     desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
-               + "\n\nVideo clips: Pixabay")
+               + "\n\nVideo clips: " + CREDITS)
 
 
 def queue_thumb(vid, path):
@@ -1069,8 +1134,8 @@ if DRY_RUN:
 
 sources = "\n".join(d.get("sources", []))
 long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
-                     {"es": "\n\n" + sources + "\n\nVideos: Pixabay",
-                      "pt": "\n\n" + sources + "\n\nVídeos: Pixabay"})
+                     {"es": "\n\n" + sources + "\n\nVideos: " + CREDITS,
+                      "pt": "\n\n" + sources + "\n\nVídeos: " + CREDITS})
 resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
               loc=long_loc)
 print("long video uploaded:", resp["id"])
@@ -1091,17 +1156,17 @@ if sd and sd.get("scenes"):
         short_path = short_video(sd)
         s_title = (sd.get("title") or d["title"]).replace("#Shorts", "").strip()[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
-                  + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay")
+                  + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: " + CREDITS)
         s_tags = d.get("tags", [])[:10] + ["Shorts"]
         s_loc = None
         if sd.get("title_en") and sd.get("description_en"):
             s_loc = localized(s_title, s_desc, sd["title_en"].replace("#Shorts", "").strip()[:88] + " #Shorts",
                               sd["description_en"] + "\n\nFull video: https://youtu.be/" + resp["id"]
-                              + "\n\n#Shorts\n\nVideo clips: Pixabay")
+                              + "\n\n#Shorts\n\nVideo clips: " + CREDITS)
         link = ": https://youtu.be/" + resp["id"] + "\n\n#Shorts\n\n"
         s_loc = add_langs(s_loc, s_title, s_desc, sd,
-                          {"es": "\n\nVideo completo" + link + "Videos: Pixabay",
-                           "pt": "\n\nVídeo completo" + link + "Vídeos: Pixabay"}, " #Shorts")
+                          {"es": "\n\nVideo completo" + link + "Videos: " + CREDITS,
+                           "pt": "\n\nVídeo completo" + link + "Vídeos: " + CREDITS}, " #Shorts")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
         print("short uploaded:", sr["id"])
         cover = None

@@ -25,12 +25,22 @@ jobs:
         env:
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
           PIXABAYKEY: ${{ secrets.PIXABAYKEY }}
+          PEXELSKEY: ${{ secrets.PEXELSKEY }}
           YTCLIENTID: ${{ secrets.YTCLIENTID }}
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
           YTREFRESH: ${{ secrets.YTREFRESH }}
           PRIVACY: ${{ vars.PRIVACY }}
           GEMINIVOICE: ${{ vars.GEMINIVOICE }}
           VOICEENGINE: ${{ vars.VOICEENGINE }}
+      - if: always()  # نسخة للمراجعة، تُحذف تلقائيًا بعد أسبوع
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-copy
+          path: |
+            final_*.mp4
+            thumb*.jpg
+          retention-days: 7
+          if-no-files-found: ignore
       - if: always()  # يحفظ الموضوع حتى لو فشلت خطوة بعد الرفع
         run: |
           git config user.name bot
