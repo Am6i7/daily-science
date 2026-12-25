@@ -62,7 +62,7 @@ else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في
         None, refresh_token=os.environ["YTREFRESH"], client_id=os.environ["YTCLIENTID"],
         client_secret=os.environ["YTCLIENTSECRET"], token_uri="https://oauth2.googleapis.com/token"))
     left, failed = list(ids), 0
-    for vid in ids[:5]:  # نترك متسعًا لصور الفيديو اليومي
+    for vid in ids[:3]:  # نترك متسعًا لصور الفيديو اليومي
         try:
             yt.thumbnails().set(videoId=vid,
                                 media_body=MediaFileUpload(f"thumbs_approved/{vid}.jpg")).execute()

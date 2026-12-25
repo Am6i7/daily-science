@@ -35,7 +35,7 @@ jobs:
         run: |
           git config user.name bot
           git config user.email bot@example.com
-          git add topics.json
+          git add topics.json thumbs_pending.txt thumbs_approved
           git commit -m "update topics" || true
           git pull --rebase
           git push

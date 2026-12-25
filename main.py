@@ -152,7 +152,8 @@ REVIEW = """أنت مدقق علمي ومحرر صارم. راجع سيناري�
 2. احذف المبالغات مثل: أكبر، أول، الوحيد، دائمًا، إلا إن كانت ثابتة علميًا. وتأكد أن visual_query_en يطابق ما يقال في مشهده.
 3. قوِّ الجملة الأولى في الفيديو الأساسي وفي الـShort دون مبالغة أو كذب.
 4. احذف الحشو والتكرار، مع الحفاظ على عدد المشاهد وطول السرد تقريبًا.
-5. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول كما هي.
+5. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول.
+6. تأكد أن title_en و title_es و title_pt (في الفيديو والـShort) تطابق معنى title العربي تمامًا، وصححها إن اختلفت أو إن غيّرت العنوان العربي.
 أخرج JSON فقط بالشكل نفسه.
 
 """
@@ -163,24 +164,29 @@ def review(draft, model):
     def words(scenes):
         return sum(len(x["narration"].split()) for x in scenes)
 
-    try:
-        r = client.models.generate_content(
-            model=model,
-            contents=REVIEW + json.dumps(draft, ensure_ascii=False),
-            config={"response_mime_type": "application/json"},
-        )
-        new = check(json.loads(r.text))
-        if words(new["scenes"]) < 0.75 * words(draft["scenes"]):
-            raise ValueError("review shortened the script too much")
-        if draft.get("short", {}).get("scenes"):
-            sc = new.get("short", {}).get("scenes") or []
-            if not sc or not all(x.get("narration") and x.get("visual_query_en") for x in sc):
-                raise ValueError("review broke the short")
-        print("review OK")
-        return {**draft, **new}
-    except Exception as e:
-        print("review skipped:", str(e)[:150])
-        return draft
+    models = list(dict.fromkeys([model, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]))
+    for attempt, name in enumerate(models + models):
+        try:
+            r = client.models.generate_content(
+                model=name,
+                contents=REVIEW + json.dumps(draft, ensure_ascii=False),
+                config={"response_mime_type": "application/json"},
+            )
+            new = check(json.loads(r.text))
+            if words(new["scenes"]) < 0.75 * words(draft["scenes"]):
+                raise ValueError("review shortened the script too much")
+            old_short, new_short = draft.get("short") or {}, new.get("short") or {}
+            if old_short.get("scenes"):
+                sc = new_short.get("scenes") or []
+                if not sc or not all(x.get("narration") and x.get("visual_query_en") for x in sc):
+                    raise ValueError("review broke the short")
+            print("review OK with", name)
+            return {**draft, **new, "short": {**old_short, **new_short}}
+        except Exception as e:
+            print("review failed", name, str(e)[:150])
+            time.sleep(15 * (attempt % len(models) + 1))
+    print("review skipped: all models failed")
+    return draft
 
 
 d = review(d, m)
@@ -294,17 +300,29 @@ def frames_of(seg, vertical):
     return pics
 
 
+photos = {True: [], False: []}  # مقاطع الصور المصنوعة لكل اتجاه
+used_photos = {True: set(), False: set()}
+MAX_PHOTOS = 8
+
+
 def photo_segment(subject, vertical):
-    """صورة حقيقية للموضوع بدل لقطة لا علاقة لها. الحركة تضاف عند التركيب."""
-    seg = W / f"photo_{int(vertical)}.mp4"
-    if not seg.exists():
-        photo = pixabay_photo(subject, vertical=vertical, subject=subject)
-        if photo is None:
-            return None
+    """صورة حقيقية للموضوع بدل لقطة لا علاقة لها، وصورة جديدة كل مرة. الحركة تضاف عند التركيب."""
+    made = photos[vertical]
+    photo = None
+    if len(made) < MAX_PHOTOS:
+        try:
+            photo = pixabay_photo(subject, vertical=vertical, subject=subject, skip=used_photos[vertical])
+        except Exception as e:
+            print("photo fallback failed:", str(e)[:100])
+    if photo is None:
+        return random.choice(made) if made else None
+    seg = W / f"photo_{int(vertical)}_{len(made)}.mp4"
+    if photo:
         photo.save(W / "photo.jpg", quality=95)
         sh(["ffmpeg", "-y", "-loop", "1", "-i", str(W / "photo.jpg"), "-t", "6", "-r", str(FPS),
             "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
             "-c:v", "libx264", "-preset", "ultrafast", str(seg)])
+    made.append(seg)
     return seg
 
 
@@ -364,13 +382,19 @@ def pixabay(q, outs, vertical=False, say=""):
         used_clips.add(h["id"])
         uses[h["id"]] = uses.get(h["id"], 0) + 1
     segs = [seg for _, seg in chosen]
-    if len(segs) < need:
+    added = 0
+    while len(segs) < need:
         try:
-            if photo := photo_segment(subject, vertical):
-                segs.append(photo)
-                print("clips: added a photo of", subject)
+            photo = photo_segment(subject, vertical)
         except Exception as e:
             print("photo fallback failed:", str(e)[:100])
+            break
+        if photo is None or photo in segs:
+            break
+        segs.append(photo)
+        added += 1
+    if added:
+        print(f"clips: added {added} photos of", subject)
     if not segs:  # آخر حل حتى لا يضيع فيديو اليوم
         pool = best([(subject, "all"), (q, "all"), ("science", "all")], need, set())
         segs = [seg for h in pool if (seg := cut(h))]
@@ -615,7 +639,7 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
             o = D / f"s{i}_{j}.mp4"
             count = frames * (j + 1) // n - frames * j // n
             # تقريب أو إبعاد بطيء بالتناوب، مع تحسين خفيف للألوان
-            zoom = f"(1+0.08*{'n' if j % 2 == 0 else f'({count}-n)'}/{count})"
+            zoom = f"(1+0.08*{'n' if j % 2 == 0 else f'max(0,{count}-n)'}/{count})"
             sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-an",
                 "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
                        f"fps={FPS},scale=w='2*trunc({w}*{zoom}/2)':h='2*trunc({h}*{zoom}/2)':eval=frame,"
@@ -728,7 +752,7 @@ def best_photo(hits, subject):
         return hits[0]
 
 
-def pixabay_photo(q, vertical=False, subject=None):
+def pixabay_photo(q, vertical=False, subject=None, skip=None):
     import io
     from PIL import Image
     r = requests.get("https://pixabay.com/api/",
@@ -744,9 +768,14 @@ def pixabay_photo(q, vertical=False, subject=None):
         return len(wanted & {w.strip().rstrip("s") for w in h.get("tags", "").lower().replace(",", " ").split()})
 
     hits = sorted(r.json().get("hits", []), key=score, reverse=True)
+    if skip is not None:
+        hits = [h for h in hits if h.get("id") not in skip]
     if not hits:
         return None
-    url = best_photo(hits, subject or q)["largeImageURL"]
+    chosen = best_photo(hits, subject or q)
+    if skip is not None:
+        skip.add(chosen.get("id"))
+    url = chosen["largeImageURL"]
     for attempt in range(4):
         pic = requests.get(url, timeout=60)
         if pic.status_code != 429 or attempt == 3:
@@ -824,7 +853,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         if best is None:
             sh(["ffmpeg", "-y", "-ss", "2", "-i", str(LONG / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
             best = W / "frame.jpg"
-        img = Image.open(best).convert("RGB").resize((W_, H_))
+        img = ImageOps.fit(Image.open(best).convert("RGB"), (W_, H_))
         img = ImageEnhance.Color(img).enhance(1.5)
         img = ImageEnhance.Contrast(img).enhance(1.2)
 
@@ -883,7 +912,10 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                 dr.text(pos, t, font=font, fill=col, stroke_width=bold, stroke_fill=col, **rtl)
                 x -= wd + width(" ", font)
 
-    img.save(out, "JPEG", quality=92)
+    for quality in (92, 85, 75, 65):
+        img.save(out, "JPEG", quality=quality)
+        if os.path.getsize(out) < 2_000_000:
+            break
     return out
 
 
@@ -921,6 +953,8 @@ def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
         t, ds = src.get("title_" + code), src.get("description_" + code)
         if t and ds:
             loc = loc or {"ar": {"title": clean(t_ar)[:100], "description": cut_bytes(d_ar, 5000)}}
+            if suffix:
+                t = t.replace(suffix.strip(), "").strip()
             loc[code] = {"title": clean(t[:100 - len(suffix)] + suffix),
                          "description": cut_bytes(ds + tail, 5000)}
     return loc
@@ -979,6 +1013,17 @@ if d.get("description_en"):
                + "\n\nVideo clips: Pixabay")
 
 
+def queue_thumb(vid, path):
+    """يحفظ الصورة ليرفعها workflow الصور لاحقًا."""
+    pathlib.Path("thumbs_approved").mkdir(exist_ok=True)
+    shutil.copy(path, f"thumbs_approved/{vid}.jpg")
+    pending = pathlib.Path("thumbs_pending.txt")
+    ids = pending.read_text().split() if pending.exists() else []
+    # الأحدث أولًا: المشاهدات تأتي في الساعات الأولى
+    pending.write_text("".join(v + "\n" for v in [vid] + [i for i in ids if i != vid]))
+    print("thumbnail queued for", vid)
+
+
 def thumbnail():
     queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in d["scenes"][:3]]
     return make_thumb(d.get("thumb_text") or d["title"],
@@ -1015,22 +1060,26 @@ resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
 print("long video uploaded:", resp["id"])
 hist.append(d["topic"])
 json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+cover = None
 try:
-    yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(thumbnail())).execute()
+    cover = thumbnail()
+    yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
     print("thumbnail OK")
 except Exception as e:
     print("thumbnail failed:", e)
+    if cover:
+        queue_thumb(resp["id"], cover)
 
 if sd and sd.get("scenes"):
     try:
         short_path = short_video(sd)
-        s_title = (sd.get("title") or d["title"])[:88] + " #Shorts"
+        s_title = (sd.get("title") or d["title"]).replace("#Shorts", "").strip()[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay")
         s_tags = d.get("tags", [])[:10] + ["Shorts"]
         s_loc = None
         if sd.get("title_en") and sd.get("description_en"):
-            s_loc = localized(s_title, s_desc, sd["title_en"][:88] + " #Shorts",
+            s_loc = localized(s_title, s_desc, sd["title_en"].replace("#Shorts", "").strip()[:88] + " #Shorts",
                               sd["description_en"] + "\n\nFull video: https://youtu.be/" + resp["id"]
                               + "\n\n#Shorts\n\nVideo clips: Pixabay")
         link = ": https://youtu.be/" + resp["id"] + "\n\n#Shorts\n\n"
@@ -1039,6 +1088,7 @@ if sd and sd.get("scenes"):
                            "pt": "\n\nVídeo completo" + link + "Vídeos: Pixabay"}, " #Shorts")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
         print("short uploaded:", sr["id"])
+        cover = None
         try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
             cover = short_thumbnail(sd)
             time.sleep(180)
@@ -1046,6 +1096,8 @@ if sd and sd.get("scenes"):
             print("short thumbnail OK")
         except Exception as e:
             print("short thumbnail failed:", e)
+            if cover:
+                queue_thumb(sr["id"], cover)
     except Exception as e:
         print("short failed:", e)
 else:
