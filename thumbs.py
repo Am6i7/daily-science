@@ -1,22 +1,32 @@
 """render: يصنع الصور المصغرة المصححة في مجلد thumbs. upload: يرفعها إلى يوتيوب."""
-import ast, io, json, os, pathlib, random, subprocess, sys
+import ast, io, json, os, pathlib, random, re, subprocess, sys
 
 items = json.load(open("thumbs.json", encoding="utf-8"))
 out = pathlib.Path("thumbs")
 
 if sys.argv[1] == "render":
     import requests
-    g = {"requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess, "ai_art": None}
+    g = {"re": re, "requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess, "ai_art": None}
     src = open("main.py", encoding="utf-8").read()
     for n in ast.parse(src).body:  # نستعير دالتي الصورة من main.py دون تشغيله
         if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo"):
             exec(ast.get_source_segment(src, n), g)
     out.mkdir(exist_ok=True)
-    # اختيار أنسب صورة بمساعدة Gemini، كما في main.py
-    from google import genai
-    g["client"], g["m"] = genai.Client(api_key=os.environ["GEMINIAPIKEY"]), "gemini-3.8-flash"
-    for vid, (text, query) in items.items():
-        g["make_thumb"](text, out=str(out / f"{vid}.jpg"), accent="#00E5FF", photo_query=query, vertical=True)
+    shorts = {"cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4"}
+    # نحفظ الصورة المختارة حتى تتشارك نسخ المقارنة الخلفية نفسها
+    fetch, cache = g["pixabay_photo"], {}
+
+    def cached(q, vertical=False, subject=None):
+        if (q, vertical) not in cache:
+            cache[(q, vertical)] = fetch(q, vertical=vertical, subject=subject)
+        return cache[(q, vertical)]
+
+    g["pixabay_photo"] = cached
+    for vid, (text, query, subject) in items.items():
+        g["make_thumb"](text, out=str(out / f"{vid}.jpg"), photo_query=query,
+                        vertical=vid in shorts, subject=subject)
+        if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
+            g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
         print("rendered", vid)
 else:
     from google.oauth2.credentials import Credentials

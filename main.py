@@ -625,26 +625,27 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
     import arabic_reshaper
     from bidi.algorithm import get_display
 
-    BASIC = ImageFont.Layout.BASIC
+    from PIL import features
+    RAQM = features.check("raqm")  # يشكّل العربية ويسمح بالخطوط العريضة الحديثة
     W_, H_ = (1080, 1920) if vertical else (1280, 720)
+    YELLOW, WHITE, BLACK = (255, 212, 0), (255, 255, 255), (0, 0, 0)
+
+    title = title.replace("!", "").strip()  # خط الكوفي لا يحوي علامة التعجب ولا الأرقام اللاتينية
+    latin = bool(re.search(r"[A-Za-z0-9%.,:]", title))
 
     def shape(s):
-        return get_display(arabic_reshaper.reshape(s))
+        return s if RAQM else get_display(arabic_reshaper.reshape(s))
 
     def get_font(size):
+        engine = ImageFont.Layout.RAQM if RAQM else ImageFont.Layout.BASIC
+        name = "Noto Kufi Arabic:bold" if RAQM and not latin else "Noto Naskh Arabic:bold"
         try:
-            fp = subprocess.run(["fc-match", "Noto Naskh Arabic:bold", "-f", "%{file}"],
+            fp = subprocess.run(["fc-match", name, "-f", "%{file}"],
                                 capture_output=True, text=True).stdout.strip()
-            return ImageFont.truetype(fp, size, layout_engine=BASIC)
+            return ImageFont.truetype(fp, size, layout_engine=engine)
         except Exception:
             return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                                      int(size * 0.8), layout_engine=BASIC)
-
-    try:
-        h = (accent or "").lstrip("#")
-        acc = (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)) if len(h) == 6 else (255, 221, 0)
-    except Exception:
-        acc = (255, 221, 0)
+                                      int(size * 0.8), layout_engine=engine)
 
     img = None
     if art_prompt:
@@ -689,72 +690,59 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         img = ImageEnhance.Color(img).enhance(1.5)
         img = ImageEnhance.Contrast(img).enhance(1.2)
 
-    vig = Image.new("L", (W_, H_), 0)
-    ImageDraw.Draw(vig).ellipse([-250, -200, W_ + 250, H_ + 200], fill=255)
-    vig = vig.filter(ImageFilter.GaussianBlur(120))
-    img = Image.composite(img, Image.new("RGB", (W_, H_), (0, 0, 0)), vig)
+    words = title.split()[:4]
+    if words:
+        # تعتيم علوي خفيف خلف النص فقط، وبقية الصورة تبقى زاهية
+        ov = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+        od = ImageDraw.Draw(ov)
+        fade = int(H_ * (0.55 if vertical else 0.6))
+        for y in range(fade):
+            od.line([(0, y), (W_, y)], fill=(0, 0, 0, int(175 * (1 - (y / fade) ** 2))))
+        img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
 
-    ov = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
-    od = ImageDraw.Draw(ov)
-    for y in range(H_):
-        od.line([(0, y), (W_, y)], fill=(0, 0, 0, int(120 * y / H_)))
-    img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
+        dr = ImageDraw.Draw(img)
+        rtl = {"direction": "rtl", "language": "ar"} if RAQM else {}
+        room = W_ - 120
 
-    dr = ImageDraw.Draw(img)
-    title = " ".join(title.split()[:5])
-    for fs in (210, 180, 155, 135, 115):
+        def width(t, font):
+            return dr.textlength(shape(t), font=font, **rtl)
+
+        def wrap(font):
+            lines = [words[0]]
+            for w_ in words[1:]:
+                if width(lines[-1] + " " + w_, font) <= room:
+                    lines[-1] += " " + w_
+                else:
+                    lines.append(w_)
+            return lines
+
+        # أكبر خط يجعل النص في سطر واحد، وإلا سطرين
+        sizes = range(190 if vertical else 200, 79, -8)
+        fs = next((n for n in sizes if n >= 140 and len(wrap(get_font(n))) == 1), None)
+        fs = fs or next((n for n in sizes if len(wrap(get_font(n))) <= 2
+                         and all(width(w_, get_font(n)) <= room for w_ in words)), 80)
         font = get_font(fs)
-        lines, cur = [], ""
-        for w_ in title.split():
-            t = (cur + " " + w_).strip()
-            if dr.textlength(shape(t), font=font) > W_ - (200 if vertical else 280) and cur:
-                lines.append(cur)
-                cur = w_
+        lines = wrap(font)
+        lh = int(fs * 1.4)
+        y0 = 360 if vertical else 20
+        bold, edge = max(2, fs // 50), max(8, fs // 13)
+        for i, ln in enumerate(lines):
+            parts = ln.split()
+            if i == len(lines) - 1:  # الكلمة الأخيرة بالأصفر
+                pieces = [(" ".join(parts[:-1]), WHITE), (parts[-1], YELLOW)]
             else:
-                cur = t
-        lines.append(cur)
-        if len(lines) <= 2:
-            break
-    lines = lines[:3]
-    lh = int(fs * 1.15)
-    y0 = (H_ - len(lines) * lh) // 2 + 40
-    xr = W_ - 85
-    glow = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    for i, ln in enumerate(lines):
-        s = shape(ln)
-        wd = gd.textlength(s, font=font)
-        gd.text((xr - wd, y0 + i * lh), s, font=font, fill=acc + (255,),
-                stroke_width=16, stroke_fill=acc + (255,))
-    glow = glow.filter(ImageFilter.GaussianBlur(20))
-    img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
-
-    dr = ImageDraw.Draw(img)
-    dr.rectangle([W_ - 62, y0 + 10, W_ - 40, y0 + len(lines) * lh - 10], fill=acc)
-    for i, ln in enumerate(lines):
-        words = ln.split()
-        if i == len(lines) - 1 and len(words) > 1:
-            head, tail = " ".join(words[:-1]), words[-1]
-        elif i == len(lines) - 1:
-            head, tail = "", ln
-        else:
-            head, tail = ln, ""
-        x = xr
-        # right to left: the start of the line is drawn first, the last word ends up on the left
-        for part, col in ((head, (255, 255, 255)), (tail, acc)):
-            if not part:
-                continue
-            s = shape(part)
-            wd = dr.textlength(s, font=font)
-            dr.text((x - wd, y0 + i * lh), s, font=font, fill=col,
-                    stroke_width=8, stroke_fill=(0, 0, 0))
-            x -= wd + dr.textlength(" ", font=font)
-
-    bf = get_font(48)
-    bs = shape("معلومة علمية")
-    bw = dr.textlength(bs, font=bf)
-    dr.rounded_rectangle([W_ - 60 - bw - 50, 40, W_ - 60, 120], radius=18, fill=(230, 30, 30))
-    dr.text((W_ - 60 - bw - 25, 48), bs, font=bf, fill=(255, 255, 255))
+                pieces = [(ln, WHITE)]
+            x = (W_ + width(ln, font)) / 2
+            # من اليمين إلى اليسار: أول السطر يُرسم أولًا وتنتهي الكلمة الأخيرة في اليسار
+            for part, col in pieces:
+                if not part:
+                    continue
+                t = shape(part)
+                wd = width(part, font)
+                pos = (x - wd, y0 + i * lh)
+                dr.text(pos, t, font=font, fill=BLACK, stroke_width=edge + bold, stroke_fill=BLACK, **rtl)
+                dr.text(pos, t, font=font, fill=col, stroke_width=bold, stroke_fill=col, **rtl)
+                x -= wd + width(" ", font)
 
     img.save(out, "JPEG", quality=92)
     return out
