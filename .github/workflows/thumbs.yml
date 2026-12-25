@@ -21,6 +21,7 @@ jobs:
       - run: python thumbs.py render
         env:
           PIXABAYKEY: ${{ secrets.PIXABAYKEY }}
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
       - run: |  # تُحفظ في فرع منفصل للمعاينة قبل الرفع
           git config user.name bot
           git config user.email bot@example.com

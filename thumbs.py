@@ -6,14 +6,17 @@ out = pathlib.Path("thumbs")
 
 if sys.argv[1] == "render":
     import requests
-    g = {"requests": requests, "random": random, "os": os, "subprocess": subprocess, "ai_art": None}
+    g = {"requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess, "ai_art": None}
     src = open("main.py", encoding="utf-8").read()
     for n in ast.parse(src).body:  # نستعير دالتي الصورة من main.py دون تشغيله
-        if getattr(n, "name", "") in ("make_thumb", "pixabay_photo"):
+        if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo"):
             exec(ast.get_source_segment(src, n), g)
     out.mkdir(exist_ok=True)
+    # اختيار أنسب صورة بمساعدة Gemini، كما في main.py
+    from google import genai
+    g["client"], g["m"] = genai.Client(api_key=os.environ["GEMINIAPIKEY"]), "gemini-3.8-flash"
     for vid, (text, query) in items.items():
-        g["make_thumb"](text, out=str(out / f"{vid}.jpg"), accent="#00E5FF", photo_query=query)
+        g["make_thumb"](text, out=str(out / f"{vid}.jpg"), accent="#00E5FF", photo_query=query, vertical=True)
         print("rendered", vid)
 else:
     from google.oauth2.credentials import Credentials

@@ -570,29 +570,58 @@ def ai_art(prompt):
     return None
 
 
-def pixabay_photo(q):
+def best_photo(hits, subject):
+    """يعرض الصور المرشحة على Gemini ليختار أنسبها للموضوع. عند أي خلل نأخذ الأولى."""
+    try:
+        from google.genai import types
+        hits = hits[:6]
+        parts = ["Topic of a science video (Arabic): " + subject
+                 + ". Which photo works best as its thumbnail background? It must clearly show the main "
+                   "subject of the topic, without text, green screen or unrelated objects. "
+                   'Reply with JSON only: {"best": number, starting at 0}']
+        for h in hits:
+            pic = requests.get(h["webformatURL"], timeout=60)
+            pic.raise_for_status()
+            parts.append(types.Part.from_bytes(data=pic.content, mime_type="image/jpeg"))
+        r = client.models.generate_content(model=m, contents=parts,
+                                           config={"response_mime_type": "application/json"})
+        return hits[int(json.loads(r.text)["best"])]
+    except Exception as e:
+        print("photo pick skipped:", str(e)[:120])
+        return hits[0]
+
+
+def pixabay_photo(q, vertical=False, subject=None):
     import io
     from PIL import Image
     r = requests.get("https://pixabay.com/api/",
                      params={"key": os.environ["PIXABAYKEY"], "q": q[:100], "image_type": "photo",
-                             "orientation": "horizontal", "min_width": 1280, "per_page": 10,
+                             "orientation": "vertical" if vertical else "horizontal",
+                             "min_width": 720 if vertical else 1280, "per_page": 20,
                              "safesearch": "true"}, timeout=30)
     if not r.ok:
         raise RuntimeError(f"pixabay HTTP {r.status_code}")
-    hits = r.json().get("hits", [])
+    wanted = {w.rstrip("s") for w in q.lower().split()}
+
+    def score(h):  # تطابق وسوم الصورة مع كلمات البحث
+        return len(wanted & {w.strip().rstrip("s") for w in h.get("tags", "").lower().replace(",", " ").split()})
+
+    hits = sorted(r.json().get("hits", []), key=score, reverse=True)
     if not hits:
         return None
-    pic = requests.get(random.choice(hits[:5])["largeImageURL"], timeout=60)
+    pic = requests.get(best_photo(hits, subject or q)["largeImageURL"], timeout=60)
     pic.raise_for_status()
     return Image.open(io.BytesIO(pic.content)).convert("RGB")
 
 
-def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None):
+def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
+               vertical=False, subject=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
 
     BASIC = ImageFont.Layout.BASIC
+    W_, H_ = (1080, 1920) if vertical else (1280, 720)
 
     def shape(s):
         return get_display(arabic_reshaper.reshape(s))
@@ -617,17 +646,22 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         try:
             art = ai_art(art_prompt)
             if art is not None:
-                img = ImageOps.fit(art, (1280, 720))
+                img = ImageOps.fit(art, (W_, H_))
         except Exception as e:
             print("art error:", e)
-    if img is None and photo_query:
-        try:
-            photo = pixabay_photo(photo_query)
-            if photo is not None:
-                img = ImageEnhance.Contrast(ImageOps.fit(photo, (1280, 720))).enhance(1.15)
-                img = ImageEnhance.Color(img).enhance(1.25)
-        except Exception as e:
-            print("photo error:", e)
+    queries = [photo_query] if isinstance(photo_query, str) else list(photo_query or [])
+    for query in [x for x in queries if x]:
+        if img is not None:
+            break
+        for attempt in dict.fromkeys([query, query.split()[-1]]):
+            try:
+                photo = pixabay_photo(attempt, vertical=vertical, subject=subject or title)
+                if photo is not None:
+                    img = ImageEnhance.Contrast(ImageOps.fit(photo, (W_, H_))).enhance(1.15)
+                    img = ImageEnhance.Color(img).enhance(1.25)
+                    break
+            except Exception as e:
+                print("photo error:", e)
     if img is None:
         total = dur(LONG / "full.mp4")
         best, best_score = None, -1
@@ -646,19 +680,19 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         if best is None:
             sh(["ffmpeg", "-y", "-ss", "2", "-i", str(LONG / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
             best = W / "frame.jpg"
-        img = Image.open(best).convert("RGB").resize((1280, 720))
+        img = Image.open(best).convert("RGB").resize((W_, H_))
         img = ImageEnhance.Color(img).enhance(1.5)
         img = ImageEnhance.Contrast(img).enhance(1.2)
 
-    vig = Image.new("L", (1280, 720), 0)
-    ImageDraw.Draw(vig).ellipse([-250, -200, 1530, 920], fill=255)
+    vig = Image.new("L", (W_, H_), 0)
+    ImageDraw.Draw(vig).ellipse([-250, -200, W_ + 250, H_ + 200], fill=255)
     vig = vig.filter(ImageFilter.GaussianBlur(120))
-    img = Image.composite(img, Image.new("RGB", (1280, 720), (0, 0, 0)), vig)
+    img = Image.composite(img, Image.new("RGB", (W_, H_), (0, 0, 0)), vig)
 
-    ov = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
+    ov = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
     od = ImageDraw.Draw(ov)
-    for y in range(720):
-        od.line([(0, y), (1280, y)], fill=(0, 0, 0, int(120 * y / 720)))
+    for y in range(H_):
+        od.line([(0, y), (W_, y)], fill=(0, 0, 0, int(120 * y / H_)))
     img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
 
     dr = ImageDraw.Draw(img)
@@ -668,7 +702,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         lines, cur = [], ""
         for w_ in title.split():
             t = (cur + " " + w_).strip()
-            if dr.textlength(shape(t), font=font) > 1000 and cur:
+            if dr.textlength(shape(t), font=font) > W_ - (200 if vertical else 280) and cur:
                 lines.append(cur)
                 cur = w_
             else:
@@ -678,9 +712,9 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             break
     lines = lines[:3]
     lh = int(fs * 1.15)
-    y0 = (720 - len(lines) * lh) // 2 + 40
-    xr = 1280 - 85
-    glow = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
+    y0 = (H_ - len(lines) * lh) // 2 + 40
+    xr = W_ - 85
+    glow = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
     for i, ln in enumerate(lines):
         s = shape(ln)
@@ -691,7 +725,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
     img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
 
     dr = ImageDraw.Draw(img)
-    dr.rectangle([1280 - 62, y0 + 10, 1280 - 40, y0 + len(lines) * lh - 10], fill=acc)
+    dr.rectangle([W_ - 62, y0 + 10, W_ - 40, y0 + len(lines) * lh - 10], fill=acc)
     for i, ln in enumerate(lines):
         words = ln.split()
         if i == len(lines) - 1 and len(words) > 1:
@@ -714,8 +748,8 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
     bf = get_font(48)
     bs = shape("معلومة علمية")
     bw = dr.textlength(bs, font=bf)
-    dr.rounded_rectangle([1280 - 60 - bw - 50, 40, 1280 - 60, 120], radius=18, fill=(230, 30, 30))
-    dr.text((1280 - 60 - bw - 25, 48), bs, font=bf, fill=(255, 255, 255))
+    dr.rounded_rectangle([W_ - 60 - bw - 50, 40, W_ - 60, 120], radius=18, fill=(230, 30, 30))
+    dr.text((W_ - 60 - bw - 25, 48), bs, font=bf, fill=(255, 255, 255))
 
     img.save(out, "JPEG", quality=92)
     return out
@@ -810,9 +844,16 @@ if d.get("description_en"):
 
 
 def thumbnail():
+    queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in d["scenes"][:3]]
     return make_thumb(d.get("thumb_text") or d["title"],
                       art_prompt=d.get("thumb_art_prompt"), accent=d.get("thumb_accent"),
-                      photo_query=d.get("thumb_query_en") or d["scenes"][0]["visual_query_en"])
+                      photo_query=queries, subject=d["topic"])
+
+
+def short_thumbnail(sd):
+    queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in sd["scenes"][:3]]
+    return make_thumb(sd.get("hook_text") or d.get("thumb_text") or d["title"], out="thumb_short.jpg",
+                      accent=d.get("thumb_accent"), photo_query=queries, vertical=True, subject=d["topic"])
 
 
 def short_video(sd):
@@ -862,6 +903,13 @@ if sd and sd.get("scenes"):
                            "pt": "\n\nVídeo completo" + link + "Vídeos: Pixabay"}, " #Shorts")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
         print("short uploaded:", sr["id"])
+        try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
+            cover = short_thumbnail(sd)
+            time.sleep(180)
+            yt.thumbnails().set(videoId=sr["id"], media_body=MediaFileUpload(cover)).execute()
+            print("short thumbnail OK")
+        except Exception as e:
+            print("short thumbnail failed:", e)
     except Exception as e:
         print("short failed:", e)
 else:
