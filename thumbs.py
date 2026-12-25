@@ -22,6 +22,9 @@ if sys.argv[1] == "render":
         return cache[(q, vertical)]
 
     g["pixabay_photo"] = cached
+    # Gemini يختار أنسب صورة، كما في main.py
+    from google import genai
+    g["client"], g["m"] = genai.Client(api_key=os.environ["GEMINIAPIKEY"]), "gemini-3.8-flash"
     for vid, (text, query, subject) in items.items():
         g["make_thumb"](text, out=str(out / f"{vid}.jpg"), photo_query=query,
                         vertical=vid in shorts, subject=subject)
