@@ -5,11 +5,26 @@ on:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q google-api-python-client google-auth
       - env:
-          A: ${{ secrets.PEXELSKEY }}
-          B: ${{ secrets.PEXELS_API_KEY }}
-          C: ${{ secrets.PEXELS_KEY }}
-          D: ${{ secrets.PEXELSAPIKEY }}
-        run: for n in A B C D; do if [ -n "${!n}" ]; then echo "RESULT $n set"; else echo "RESULT $n empty"; fi; done
+          YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH_EDIT: ${{ secrets.YTREFRESH_EDIT }}
+        run: |
+          cat > /tmp/t.py <<'P'
+          import ast, os
+          from datetime import datetime, timezone
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          src = open("stats_main.py", encoding="utf-8").read()
+          g = dict(os=os, datetime=datetime, timezone=timezone, Credentials=Credentials, build=build)
+          for n in ast.parse(src).body:
+              if getattr(n, "name", "") == "channel_lessons":
+                  exec(ast.get_source_segment(src, n), g)
+          for line in g["channel_lessons"]().splitlines():
+              print("RESULT", line)
+          P
+          python /tmp/t.py
