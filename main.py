@@ -583,9 +583,14 @@ def best_photo(hits, subject):
             pic = requests.get(h["webformatURL"], timeout=60)
             pic.raise_for_status()
             parts.append(types.Part.from_bytes(data=pic.content, mime_type="image/jpeg"))
-        r = client.models.generate_content(model=m, contents=parts,
-                                           config={"response_mime_type": "application/json"})
-        return hits[int(json.loads(r.text)["best"])]
+        for model in dict.fromkeys([m, "gemini-3.5-flash-lite"]):  # بديل عند ازدحام النموذج
+            try:
+                r = client.models.generate_content(model=model, contents=parts,
+                                                   config={"response_mime_type": "application/json"})
+                return hits[int(json.loads(r.text)["best"])]
+            except Exception as e:
+                print("photo pick failed", model, str(e)[:100])
+        return hits[0]
     except Exception as e:
         print("photo pick skipped:", str(e)[:120])
         return hits[0]
