@@ -33,6 +33,8 @@
 - في الحقل sources اذكر من 2 إلى 4 مصادر معروفة فعلًا (مثل: NASA، ESA، WHO، Nature، Science، Britannica، Smithsonian) باسمها ونطاقها الرئيسي فقط، مثل: "NASA — nasa.gov". ولا تكتب روابط تفصيلية ولا مقالات لا تعرف وجودها.
 
 ## مشاهد الفيديو
+- subject_en: من كلمة إلى كلمتين بالإنجليزية تسمّي الشيء المرئي الذي يدور حوله الفيديو كله (مثل: octopus، salt، lightning، sun).
+- إن كان الفيديو عن كائن أو شيء محدد، فاجعل هذا الشيء نفسه ظاهرًا في visual_query_en لكل مشهد قدر الإمكان (مثل: octopus swimming، octopus arms)، ولا تضع حيوانًا آخر مكانه.
 - في كل مشهد حقل visual_query_en: من كلمتين إلى أربع كلمات بالإنجليزية فقط، عامة وبصرية وموجودة غالبًا في مكتبة فيديو مجانية، مثل: galaxy stars، ocean waves، microscope cells، volcano lava، northern lights.
 - صف شيئًا يمكن تصويره بالكاميرا ويطابق ما يقال في المشهد، لا فكرة مجردة.
 - تجنب الكلمات النادرة أو أسماء الأشخاص أو الأماكن المحددة.
@@ -85,6 +87,7 @@
   "thumb_text": "...",
   "thumb_art_prompt": "...",
   "thumb_query_en": "...",
+  "subject_en": "...",
   "thumb_accent": "#00E5FF",
   "scenes": [
     {"narration": "...", "visual_query_en": "...", "chapter": "..."},

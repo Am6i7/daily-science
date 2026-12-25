@@ -184,29 +184,12 @@ def review(draft, model):
 
 d = review(d, m)
 used_clips = set()
+verified = []  # لقطات شاهدها النموذج وقبلها، نعيد استعمالها بدل لقطة لا علاقة لها
+searches = {}
 
 
-def pixabay(q, outs, vertical=False):
-    """ينزّل لقطة لكل مسار في outs، دون تكرار ما أمكن."""
-    picked, pool = [], []
-    topic = d.get("thumb_query_en") or ""
-
-    def stems(text):
-        return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", text.lower())}
-
-    wanted = stems(q) | stems(topic)
-    main_words = " ".join(q.split()[-2:])
-
-    def score(h):
-        # مطابقة وسوم اللقطة لكلمات المشهد أهم من مطابقتها لموضوع الفيديو
-        tags = stems(h.get("tags", ""))
-        return 2 * len(tags & stems(q)) + len(tags & stems(topic))
-
-    # التصوير الحقيقي أولًا، ثم الرسوم المتحركة، ثم موضوع الفيديو، ولا نقبل لقطة لا صلة لها
-    for query, kind in [(q, "film"), (q, "all"), (main_words, "all"), (topic, "all")]:
-        if not query:
-            continue
-
+def find_videos(query, kind):
+    if (query, kind) not in searches:
         def search():
             r = requests.get("https://pixabay.com/api/videos/",
                              params={"key": os.environ["PIXABAYKEY"], "q": query[:100],
@@ -216,28 +199,86 @@ def pixabay(q, outs, vertical=False):
                 raise RuntimeError(f"pixabay HTTP {r.status_code}")
             return r.json().get("hits", [])
 
-        hits = [h for h in retry(search) if h.get("duration", 0) >= 4]
-        pool += hits
-        ids = {h["id"] for h in picked}
-        fresh = [h for h in hits
-                 if h["id"] not in used_clips and h["id"] not in ids and stems(h.get("tags", "")) & wanted]
-        if vertical:
-            tall = [h for h in fresh
-                    if h["videos"].get("medium", {}).get("height", 0) > h["videos"].get("medium", {}).get("width", 0)
-                    and score(h) >= 2]
-            fresh = tall if len(tall) >= len(outs) else fresh
-        need = len(outs) - len(picked)
-        top = sorted(fresh, key=score, reverse=True)[:max(8, need)]  # ترتيب Pixabay يُحفظ عند التساوي
-        picked += random.sample(top, min(need, len(top)))
-        used_clips.update(h["id"] for h in picked)
-        if len(picked) == len(outs):
-            break
-    picked = picked or sorted(pool, key=score, reverse=True)[:len(outs)]
-    if not picked:  # لا نتائج إطلاقًا
-        r = requests.get("https://pixabay.com/api/videos/",
-                         params={"key": os.environ["PIXABAYKEY"], "q": "science", "per_page": 20,
-                                 "safesearch": "true"}, timeout=30)
-        picked = r.json().get("hits", [])[:len(outs)] if r.ok else []
+        searches[(query, kind)] = [h for h in retry(search) if h.get("duration", 0) >= 4]
+    return searches[(query, kind)]
+
+
+def watch_clips(hits, subject, say, q):
+    """يشاهد النموذج صورة من كل لقطة ويعيد المناسبة فقط (الأفضل أولًا). None إن تعذر الفحص."""
+    try:
+        from google.genai import types
+        parts = [f"You pick stock footage for a science video. Main subject of the whole video: {subject}. "
+                 f"The narrator says in this scene (Arabic): {say}\nIntended shot: {q}\n"
+                 "Numbered still frames of candidate clips follow. Keep a clip only if a viewer would agree it "
+                 "fits: it clearly shows the main subject, or it shows exactly the thing this sentence talks "
+                 "about. Never keep a different animal or a different object in place of the main subject. "
+                 "Reject clips with text, logos or green screen. "
+                 'Reply with JSON only: {"keep": [numbers, best first]} (empty list if none fits).']
+        shown = []
+        for h in hits:
+            v = h["videos"]
+            link = next((v[k]["thumbnail"] for k in ("tiny", "small", "medium")
+                         if v.get(k, {}).get("thumbnail")), None)
+            if not link:
+                continue
+            pic = requests.get(link, timeout=60)
+            if not pic.ok:
+                continue
+            parts += [f"Clip {len(shown)}:", types.Part.from_bytes(data=pic.content, mime_type="image/jpeg")]
+            shown.append(h)
+        if not shown:
+            print("clip check skipped: no preview images")
+            return None
+        for attempt, model in enumerate(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", m]):
+            try:
+                r = client.models.generate_content(model=model, contents=parts,
+                                                   config={"response_mime_type": "application/json"})
+                keep = json.loads(r.text)["keep"]
+                return [shown[i] for i in dict.fromkeys(int(k) for k in keep) if 0 <= i < len(shown)]
+            except Exception as e:
+                print("clip check failed", model, str(e)[:100])
+                time.sleep(15 * (attempt + 1))
+    except Exception as e:
+        print("clip check skipped:", str(e)[:120])
+    return None
+
+
+def pixabay(q, outs, vertical=False, say=""):
+    """ينزّل لقطة لكل مسار في outs. لا تُقبل لقطة إلا إن أظهرت موضوع الفيديو أو ما يقال في المشهد."""
+    subject = (d.get("subject_en") or d.get("thumb_query_en") or q).strip()
+
+    def stems(text):
+        return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", text.lower())}
+
+    def score(h):
+        tags = stems(h.get("tags", ""))
+        return 2 * len(tags & stems(q)) + 3 * len(tags & stems(subject))
+
+    def best(queries, limit, skip):
+        found = {}
+        for query, kind in queries:
+            for h in find_videos(query, kind):
+                if h["id"] not in skip:
+                    found.setdefault(h["id"], h)
+        return sorted(found.values(), key=score, reverse=True)[:limit]
+
+    # مرشحون من وصف المشهد، ومرشحون من موضوع الفيديو نفسه
+    own = best([(q, "film"), (q, "all")], 8, used_clips)
+    main = best([(subject, "film"), (subject, "all")], 16 - len(own), used_clips | {h["id"] for h in own})
+    need = len(outs)
+    keep = watch_clips(own + main, subject, say, q)
+    if keep is None:  # تعذر الفحص: لا نقبل إلا لقطة وسومها تحمل موضوع الفيديو
+        keep = [h for h in own + main if stems(subject) <= stems(h.get("tags", ""))]
+    picked = keep[:need]
+    verified.extend(h for h in picked if h["id"] not in {v["id"] for v in verified})
+    print(f"clips '{q}': checked {len(own + main)}, kept {len(keep)}, need {need}")
+    if len(picked) < need:  # نكمل بلقطات مقبولة من مشاهد سابقة
+        spare = [h for h in verified if h["id"] not in {x["id"] for x in picked}]
+        picked += random.sample(spare, min(need - len(picked), len(spare)))
+    if not picked:
+        picked = best([(subject, "all")], need, set()) or best([(q, "all"), ("science", "all")], need, set())
+        print("clips: nothing verified, using search results for", subject)
+    used_clips.update(h["id"] for h in picked)
     if not picked:
         raise RuntimeError("no clip found")
 
@@ -252,6 +293,7 @@ def pixabay(q, outs, vertical=False):
             pathlib.Path(out).write_bytes(r.content)
 
         retry(download)
+    return picked[:need]
 
 
 async def tts(t, p):
@@ -481,7 +523,7 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
 
         n = max(1, round(L / cut))
         clips = [D / f"c{i}_{j}.mp4" for j in range(n)]
-        pixabay(sc["visual_query_en"], clips, vertical=h > w)
+        pixabay(sc["visual_query_en"], clips, vertical=h > w, say=sc["narration"])
         for j, c in enumerate(clips):
             o = D / f"s{i}_{j}.mp4"
             count = frames * (j + 1) // n - frames * j // n

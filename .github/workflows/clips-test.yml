@@ -1,0 +1,28 @@
+name: test-clips
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.clips-request']
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -u clips_test.py
+        env:
+          PIXABAYKEY: ${{ secrets.PIXABAYKEY }}
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+      - run: |
+          git config user.name bot
+          git config user.email bot@example.com
+          git checkout -B clips-preview
+          git add -f clips
+          git commit -qm "clip test"
+          git push -qf origin clips-preview
