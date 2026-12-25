@@ -848,6 +848,11 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
             break
         print("pixabay busy, waiting")
         time.sleep(40 * (attempt + 1))
+    if not pic.ok and str(chosen.get("id", "")).startswith("nasa-"):  # بعض صور NASA بلا حجم متوسط
+        for size in ("~large.jpg", "~orig.jpg"):
+            pic = requests.get(url.replace("~medium.jpg", size), timeout=60)
+            if pic.ok:
+                break
     pic.raise_for_status()
     return Image.open(io.BytesIO(pic.content)).convert("RGB")
 
