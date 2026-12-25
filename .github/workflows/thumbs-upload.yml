@@ -1,23 +1,31 @@
 name: upload-thumbnails
 on:
   workflow_dispatch:
-  push:
-    paths: ['.thumbs-upload']
+  schedule:
+    - cron: '41 3 * * *'  # مرة يوميًا حتى تفرغ قائمة الصور المنتظرة
+permissions:
+  contents: write
 jobs:
   upload:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: |  # نرفع الصور التي تمت معاينتها نفسها
-          git fetch --depth=1 origin thumbs-preview
-          git checkout FETCH_HEAD -- thumbs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install google-api-python-client google-auth
-      - run: python thumbs.py upload
+      - run: python -u thumbs.py upload
         env:
           YTCLIENTID: ${{ secrets.YTCLIENTID_EDIT }}
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET_EDIT }}
           YTREFRESH: ${{ secrets.YTREFRESH_EDIT }}
+      - if: always()  # نحفظ ما تم رفعه حتى لا يتكرر
+        run: |
+          git add thumbs_pending.txt
+          git diff --cached --quiet && exit 0
+          git config user.name bot
+          git config user.email bot@example.com
+          git commit -qm "thumbnails uploaded"
+          git pull -q --rebase
+          git push -q

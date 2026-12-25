@@ -48,19 +48,32 @@ if sys.argv[1] == "render":
             print("failed", vid, str(e)[:150])
         time.sleep(20)  # Pixabay يحدّ عدد الطلبات في الدقيقة
     print("missing:", missing)
-else:
+else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في اليوم التالي إن منعه حد يوتيوب
+    pending = pathlib.Path("thumbs_pending.txt")
+    ids = pending.read_text().split() if pending.exists() else []
+    if not ids:
+        print("nothing pending")
+        raise SystemExit(0)
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
+    from googleapiclient.errors import HttpError
     from googleapiclient.http import MediaFileUpload
     yt = build("youtube", "v3", credentials=Credentials(
         None, refresh_token=os.environ["YTREFRESH"], client_id=os.environ["YTCLIENTID"],
         client_secret=os.environ["YTCLIENTSECRET"], token_uri="https://oauth2.googleapis.com/token"))
-    failed = 0
-    for vid in items:
+    left, failed = list(ids), 0
+    for vid in ids[:5]:  # نترك متسعًا لصور الفيديو اليومي
         try:
-            yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(out / f"{vid}.jpg"))).execute()
-            print("uploaded", vid)
-        except Exception as e:
-            failed += 1
+            yt.thumbnails().set(videoId=vid,
+                                media_body=MediaFileUpload(f"thumbs_approved/{vid}.jpg")).execute()
+        except HttpError as e:
             print("failed", vid, str(e)[:300])
+            if e.resp.status == 429:  # بلغنا الحد: الباقي غدًا
+                break
+            failed += 1
+            continue
+        left.remove(vid)
+        print("uploaded", vid)
+    pending.write_text("".join(v + "\n" for v in left))
+    print("still pending:", len(left))
     raise SystemExit(1 if failed else 0)
