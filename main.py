@@ -1,4 +1,5 @@
 import shutil
+from datetime import datetime, timedelta, timezone
 import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib
 from google import genai
 import edge_tts
@@ -960,6 +961,21 @@ def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
     return loc
 
 
+PUBLISH_UTC = (15, 30)  # 6:30 مساءً بتوقيت اليمن والسعودية
+
+
+def publish_status():
+    """يُرفع الفيديو مجدولًا لوقت ذروة المشاهدة. إن فات الوقت (تشغيل يدوي مثلًا) يُنشر فورًا."""
+    privacy = os.environ.get("PRIVACY") or "public"
+    status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
+    now = datetime.now(timezone.utc)
+    at = now.replace(hour=PUBLISH_UTC[0], minute=PUBLISH_UTC[1], second=0, microsecond=0)
+    if privacy == "public" and at - now > timedelta(minutes=30):
+        status.update(privacyStatus="private", publishAt=at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        print("scheduled for", status["publishAt"])
+    return status
+
+
 def upload(yt, path, title, description, tags, loc=None):
     def send(with_loc):
         body = {
@@ -971,7 +987,7 @@ def upload(yt, path, title, description, tags, loc=None):
                 "defaultLanguage": "ar",
                 "defaultAudioLanguage": "ar",
             },
-            "status": {"privacyStatus": os.environ.get("PRIVACY") or "public", "selfDeclaredMadeForKids": False},
+            "status": publish_status(),
         }
         part = "snippet,status"
         if with_loc:

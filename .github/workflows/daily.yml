@@ -1,7 +1,7 @@
 name: daily-video
 on:
   schedule:
-    - cron: '17 15 * * *'  # يبدأ 6:17 مساءً بتوقيت اليمن والسعودية، قبل ذروة المساء
+    - cron: '17 8 * * *'  # يُصنع 11:17 صباحًا (خارج ازدحام النماذج غالبًا) ويُنشر 6:30 مساءً بتوقيت اليمن
   workflow_dispatch:
 concurrency:
   group: daily-video
