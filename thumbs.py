@@ -24,7 +24,7 @@ if sys.argv[1] == "render":
     g["pixabay_photo"] = cached
     # Gemini يختار أنسب صورة، كما في main.py
     from google import genai
-    g["client"], g["m"] = genai.Client(api_key=os.environ["GEMINIAPIKEY"]), "gemini-3.8-flash"
+    g["client"], g["m"] = genai.Client(api_key=os.environ["GEMINIAPIKEY"]), "gemini-3.5-flash-lite"
     g["time"] = time
     def publish():  # نحفظ أولاً بأول في فرع المعاينة، فلا يضيع شيء إن توقفت المهمة
         for cmd in (["git", "add", "-f", "thumbs"], ["git", "commit", "-qm", "thumbnail preview"],
@@ -32,7 +32,10 @@ if sys.argv[1] == "render":
             subprocess.run(cmd, check=False)
 
     missing = 0
+    only = [w for w in pathlib.Path(".thumbs-request").read_text().split() if w in items]
     for vid, (text, query, subject) in items.items():
+        if only and vid not in only:
+            continue
         try:  # فشل صورة واحدة لا يضيّع الباقي
             g["make_thumb"](text, out=str(out / f"{vid}.jpg"), photo_query=query,
                             vertical=vid in shorts, subject=subject)

@@ -577,13 +577,14 @@ def best_photo(hits, subject):
         hits = hits[:6]
         parts = ["Topic of a science video (Arabic): " + subject
                  + ". Which photo works best as its thumbnail background? It must clearly show the main "
-                   "subject of the topic, without text, green screen or unrelated objects. "
+                   "thing the topic names, large and close up, on a simple uncluttered background that stays "
+                 "readable on a small phone screen, without text, green screen or unrelated objects. "
                    'Reply with JSON only: {"best": number, starting at 0}']
         for h in hits:
             pic = requests.get(h["previewURL"], timeout=60)
             pic.raise_for_status()
             parts.append(types.Part.from_bytes(data=pic.content, mime_type="image/jpeg"))
-        for model in dict.fromkeys([m, "gemini-3.5-flash-lite"]):  # بديل عند ازدحام النموذج
+        for model in dict.fromkeys(["gemini-3.5-flash-lite", m]):  # بديل عند ازدحام النموذج
             try:
                 r = client.models.generate_content(model=model, contents=parts,
                                                    config={"response_mime_type": "application/json"})
@@ -725,7 +726,8 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         # أكبر خط يجعل النص في سطر واحد، وإلا سطرين
         sizes = range(190 if vertical else 200, 79, -8)
         fs = next((n for n in sizes if n >= 140 and len(wrap(get_font(n))) == 1), None)
-        fs = fs or next((n for n in sizes if len(wrap(get_font(n))) <= 2
+        # في الصورة الأفقية نصغّر السطرين حتى يبقى نصف الصورة السفلي ظاهرًا
+        fs = fs or next((n for n in sizes if (vertical or n <= 136) and len(wrap(get_font(n))) <= 2
                          and all(width(w_, get_font(n)) <= room for w_ in words)), 80)
         font = get_font(fs)
         lines = wrap(font)
