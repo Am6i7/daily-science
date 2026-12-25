@@ -10,6 +10,7 @@ for n in ast.parse(open("main.py", encoding="utf-8").read()).body:
     if isinstance(n, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef)) or names & keep:
         exec(compile(ast.Module([n], []), "main.py", "exec"), g)
 g["m"], g["d"] = "gemini-3.5-flash-lite", {"subject_en": "octopus"}
+g["W"].mkdir(exist_ok=True)
 
 # أوصاف عامة مقصودة: هي التي جلبت السلحفاة والأسماك
 scenes = [{"narration": say, "visual_query_en": q} for say, q in [
