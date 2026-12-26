@@ -62,8 +62,14 @@ else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في
     yt = build("youtube", "v3", credentials=Credentials(
         None, refresh_token=os.environ["YTREFRESH"], client_id=os.environ["YTCLIENTID"],
         client_secret=os.environ["YTCLIENTSECRET"], token_uri="https://oauth2.googleapis.com/token"))
+    limit_file = pathlib.Path(".thumbnail-upload-limit")
+    try:
+        limit = int(limit_file.read_text(encoding="utf-8").strip()) if limit_file.exists() else 3
+    except ValueError:
+        raise SystemExit("invalid .thumbnail-upload-limit; expected an integer")
+    limit = max(1, min(limit, 3))
     left, failed = list(ids), 0
-    for vid in ids[:3]:  # نترك متسعًا لصور الفيديو اليومي
+    for vid in ids[:limit]:  # نترك متسعًا لصور الفيديو اليومي
         try:
             yt.thumbnails().set(videoId=vid,
                                 media_body=MediaFileUpload(f"thumbs_approved/{vid}.jpg")).execute()
@@ -76,5 +82,6 @@ else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في
         left.remove(vid)
         print("uploaded", vid)
     pending.write_text("".join(v + "\n" for v in left))
+    limit_file.unlink(missing_ok=True)  # حدّ مؤقت لمهمة واحدة فقط
     print("still pending:", len(left))
     raise SystemExit(1 if failed else 0)
