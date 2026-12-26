@@ -908,7 +908,7 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None):
+               vertical=False, subject=None, source_url=None, source_credit=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -936,7 +936,18 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                                       int(size * 0.8), layout_engine=engine)
 
     img = None
-    if art_prompt:
+    if source_url:
+        # Curated, topic-verified source takes precedence over generic search results.
+        import io, requests
+        response = requests.get(source_url, timeout=60,
+                                headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"})
+        response.raise_for_status()
+        with Image.open(io.BytesIO(response.content)) as source:
+            img = ImageOps.fit(source.convert("RGB"), (W_, H_), method=Image.Resampling.LANCZOS)
+        img = ImageEnhance.Contrast(img).enhance(1.12)
+        img = ImageEnhance.Color(img).enhance(1.12)
+        print("curated image source loaded:", source_url.split("?")[0][:110])
+    elif art_prompt:
         try:
             art = ai_art(art_prompt, vertical=vertical)
             if art is not None:
@@ -1035,6 +1046,27 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                 dr.text(pos, t, font=font, fill=BLACK, stroke_width=edge + bold, stroke_fill=BLACK, **rtl)
                 dr.text(pos, t, font=font, fill=col, stroke_width=bold, stroke_fill=col, **rtl)
                 x -= wd + width(" ", font)
+
+    if source_credit:
+        try:
+            credit_size = 20 if vertical else 16
+            credit_path = subprocess.run(["fc-match", "Noto Sans", "-f", "%{file}"],
+                                         capture_output=True, text=True).stdout.strip()
+            credit_font = ImageFont.truetype(credit_path, credit_size)
+            credit_layer = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+            credit_draw = ImageDraw.Draw(credit_layer)
+            credit_box = credit_draw.textbbox((0, 0), source_credit, font=credit_font)
+            pad = 9
+            box_w = credit_box[2] - credit_box[0] + pad * 2
+            box_h = credit_box[3] - credit_box[1] + pad * 2
+            x_credit, y_credit = 18, H_ - box_h - 18
+            credit_draw.rounded_rectangle((x_credit, y_credit, x_credit + box_w, y_credit + box_h),
+                                          radius=7, fill=(0, 0, 0, 150))
+            img = Image.alpha_composite(img.convert("RGBA"), credit_layer).convert("RGB")
+            ImageDraw.Draw(img).text((x_credit + pad, y_credit + pad - credit_box[1]),
+                                     source_credit, font=credit_font, fill=(255, 255, 255))
+        except Exception as e:
+            print("source credit label skipped:", str(e)[:120])
 
     for quality in (92, 85, 75, 65):
         img.save(out, "JPEG", quality=quality)
