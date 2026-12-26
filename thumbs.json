@@ -20,11 +20,18 @@
  ],
  "X99XK1o8E2E": [
   "أضواء غامضة فوق السحب؟",
-  "NASA Matthew Dominick red sprite from ISS 2024 above thunderstorm",
+  "NASA ISS031 red sprite above lightning 2012",
   "ظواهر البرق الأحمر والومضات الجوية العليا",
-  "A scientifically accurate wide 16:9 crop of NASA astronaut Matthew Dominick's June 3, 2024 photograph of red sprites above thunderstorms off South Africa. The bright crimson red sprite must be large and clearly visible above the blue-white lightning and dark Earth horizon. Preserve the natural photograph; no arrows, no labels, no added text.",
-  "https://images-assets.nasa.gov/image/iss071e170351/iss071e170351~orig.jpg",
-  "NASA/Matthew Dominick • ISS"
+  "Authentic NASA astronaut photograph ISS031-E-10712_still01 showing the red sprite above the bright lightning flash. Preserve the natural night photograph; keep the red discharge clear and visible above the cloud-top flash. No labels, arrows or added text.",
+  "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a011000/a011059/ISS031-E-10712_still01_1920x1080.jpg",
+  "NASA/Expedition 31 • ISS",
+  "contrast",
+  [
+   0.42,
+   0.19,
+   0.98,
+   0.82
+  ]
  ],
  "ANQ59vdtA14": [
   "ماء يفوق محيطات الأرض؟",
@@ -41,11 +48,12 @@
  ],
  "kwf_ZQ-a3XU": [
   "كائن عملاق قبل الأشجار؟",
-  "Prototaxites fossil specimen Senckenberg Museum",
+  "Prototaxites loganii apex fossil specimen",
   "كائن البروتوتاكسيتس العملاق قبل ظهور الأشجار",
-  "A clear museum specimen photograph of a real Prototaxites fossil block, keeping the whole specimen visible and filling the frame. Preserve the fossil's layered brown mineralized textures and cool museum background. Do not invent a living fungus, mushroom cap, tree, or a modern forest; this is an actual fossil specimen photograph.",
-  "https://upload.wikimedia.org/wikipedia/commons/e/e1/Prototaxites_sp.jpg",
-  "Ghedoghedo • CC BY-SA 3.0"
+  "A real museum specimen photograph of the apex of Prototaxites loganii, a Devonian fossil. Clearly show the long fossilized columnar organism and its rough layered structure. Do not substitute an ammonite, ordinary rock, modern mushroom or tree. This is a genuine fossil specimen photograph, not a reconstruction.",
+  "https://upload.wikimedia.org/wikipedia/commons/a/a2/Prototaxites_apex.jpg",
+  "G.J. Retallack • CC BY-SA 4.0",
+  null
  ],
  "RwxWSnuP7GE": [
   "السماء تمطر ألماسًا",
@@ -70,11 +78,18 @@
  ],
  "oCO0ffSrNzc": [
   "برق أحمر فوق العاصفة؟",
-  "red sprite upper atmosphere ISS NASA Matthew Dominick 2024",
+  "NASA ISS031 red sprite above lightning 2012",
   "ظاهرة البرق الأحمر فوق السحب الرعدية",
-  "A scientifically accurate portrait 9:16 crop of NASA astronaut Matthew Dominick's June 3, 2024 photograph of red sprites above a thunderstorm. Make the actual crimson sprite in Earth's upper atmosphere the dominant, clearly visible subject; retain a hint of blue-white lightning below it and the dark curved Earth horizon. No arrows, no labels, no added text.",
-  "https://images-assets.nasa.gov/image/iss071e170351/iss071e170351~orig.jpg",
-  "NASA/Matthew Dominick • ISS"
+  "Authentic NASA astronaut photograph ISS031-E-10712_still01 showing the red sprite above the bright lightning flash. Preserve the natural night photograph; keep the red discharge clear and visible above the cloud-top flash. No labels, arrows or added text.",
+  "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a011000/a011059/ISS031-E-10712_still01_1920x1080.jpg",
+  "NASA/Expedition 31 • ISS",
+  "contrast",
+  [
+   0.62,
+   0.1,
+   0.95,
+   0.9
+  ]
  ],
  "tw45PTf62q4": [
   "أكبر خزان ماء!",
