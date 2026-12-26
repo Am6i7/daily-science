@@ -1,0 +1,22 @@
+name: public-video-catalog
+on:
+  push:
+    paths: ['.catalog-request']
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install google-api-python-client google-auth
+      - name: List public channel videos
+        env:
+          YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH_EDIT: ${{ secrets.YTREFRESH_EDIT }}
+        run: python scripts/list_public_videos.py
