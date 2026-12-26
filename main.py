@@ -908,7 +908,7 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None, source_url=None, source_credit=None):
+               vertical=False, subject=None, source_url=None, source_credit=None, source_treatment=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -944,6 +944,11 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         response.raise_for_status()
         with Image.open(io.BytesIO(response.content)) as source:
             img = ImageOps.fit(source.convert("RGB"), (W_, H_), method=Image.Resampling.LANCZOS)
+        if source_treatment == "grayscale":
+            img = ImageOps.autocontrast(img.convert("L")).convert("RGB")
+        elif source_treatment == "cool_neutral":
+            img = ImageOps.autocontrast(img.convert("L")).convert("RGB")
+            img = ImageEnhance.Contrast(img).enhance(1.08)
         img = ImageEnhance.Contrast(img).enhance(1.12)
         img = ImageEnhance.Color(img).enhance(1.12)
         print("curated image source loaded:", source_url.split("?")[0][:110])
