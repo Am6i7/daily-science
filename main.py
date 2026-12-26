@@ -974,7 +974,10 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         img = ImageEnhance.Color(img).enhance(1.5)
         img = ImageEnhance.Contrast(img).enhance(1.2)
 
-    words = title.split()[:4]
+    # لا نقص الجملة من وسطها (كان يظهر "هل يؤثر القمر على")، ولا ننتهي بحرف معلّق
+    words = title.split()[:6]
+    while words and words[-1] in ("على", "في", "من", "إلى", "الى", "عن", "مع", "أن", "ان", "لا", "هل", "و", "أو"):
+        words.pop()
     if words:
         # تعتيم علوي خفيف خلف النص فقط، وبقية الصورة تبقى زاهية
         ov = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
