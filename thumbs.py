@@ -9,7 +9,7 @@ if sys.argv[1] == "render":
     g = {"re": re, "requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess, "ai_art": None}
     src = open("main.py", encoding="utf-8").read()
     for n in ast.parse(src).body:  # نستعير دالتي الصورة من main.py دون تشغيله
-        if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo", "nasa_photos") or any(
+        if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo", "nasa_photos", "ai_art") or any(
                 getattr(t, "id", "") == "SPACE" for t in getattr(n, "targets", [])):
             exec(ast.get_source_segment(src, n), g)
     out.mkdir(exist_ok=True)
@@ -34,11 +34,13 @@ if sys.argv[1] == "render":
 
     missing = 0
     only = [w for w in pathlib.Path(".thumbs-request").read_text().split() if w in items]
-    for vid, (text, query, subject) in items.items():
+    for vid, entry in items.items():
+        text, query, subject = entry[:3]
+        art_prompt = entry[3] if len(entry) > 3 else None
         if only and vid not in only:
             continue
         try:  # فشل صورة واحدة لا يضيّع الباقي
-            g["make_thumb"](text, out=str(out / f"{vid}.jpg"), photo_query=query,
+            g["make_thumb"](text, out=str(out / f"{vid}.jpg"), art_prompt=art_prompt, photo_query=query,
                             vertical=vid in shorts, subject=subject)
             if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
                 g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
