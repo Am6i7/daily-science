@@ -801,7 +801,7 @@ def chapters(scenes, starts, total):
     return "\n\n" + "\n".join(f"{int(t) // 60:02d}:{int(t) % 60:02d} {n}" for t, n in marks)
 
 
-def ai_art(prompt):
+def ai_art(prompt, vertical=False):
     import io
     from PIL import Image
     from google.genai import types
@@ -817,9 +817,13 @@ def ai_art(prompt):
     except Exception as e:
         print("list image models failed:", e)
     names.sort(key=lambda n: ("pro" in n, "lite" not in n))
-    full = (prompt + ". Cinematic 16:9 YouTube thumbnail background art, ultra detailed, dramatic lighting, "
-            "vivid saturated colors, strong focal point on the left side, empty space on the right for a title. "
-            "Absolutely no text, no letters, no logos, no watermark.")
+    layout = ("Portrait 9:16 YouTube Shorts thumbnail background. Keep the upper third dark, clean, "
+               "and uncluttered for an Arabic title; place one large recognizable subject in the middle-lower area. "
+               if vertical else
+               "Landscape 16:9 YouTube thumbnail background. Keep the upper third dark, clean, and uncluttered "
+               "for an Arabic title; place one large recognizable subject in the lower center.")
+    full = (prompt + ". " + layout + " Cinematic, scientifically plausible, ultra detailed, dramatic lighting, "
+            "clear focal point, high contrast. Absolutely no text, letters, numbers, logos, captions, or watermark.")
     for n in names[:4]:
         try:
             r = client.models.generate_content(
@@ -934,7 +938,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
     img = None
     if art_prompt:
         try:
-            art = ai_art(art_prompt)
+            art = ai_art(art_prompt, vertical=vertical)
             if art is not None:
                 img = ImageOps.fit(art, (W_, H_))
         except Exception as e:
