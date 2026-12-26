@@ -1,6 +1,8 @@
 name: upload-thumbnails
 on:
   workflow_dispatch:
+  push:
+    paths: ['thumbs_pending.txt']  # لرفع صورة عاجلة دون انتظار الموعد اليومي
   schedule:
     - cron: '41 3 * * *'  # مرة يوميًا حتى تفرغ قائمة الصور المنتظرة
 permissions:
