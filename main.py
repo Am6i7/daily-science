@@ -941,10 +941,16 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         # the existing image-search and video-frame fallbacks.
         try:
             import io, requests
-            response = requests.get(source_url, timeout=60,
-                                    headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"})
-            response.raise_for_status()
-            with Image.open(io.BytesIO(response.content)) as opened:
+            if source_url.startswith("local:"):
+                local_path = source_url[len("local:"):]
+                with open(local_path, "rb") as source_file:
+                    image_bytes = source_file.read()
+            else:
+                response = requests.get(source_url, timeout=60,
+                                        headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"})
+                response.raise_for_status()
+                image_bytes = response.content
+            with Image.open(io.BytesIO(image_bytes)) as opened:
                 source = ImageOps.exif_transpose(opened).convert("RGB")
                 if source_crop:
                     left, top, right, bottom = source_crop
