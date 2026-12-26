@@ -937,22 +937,27 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
 
     img = None
     if source_url:
-        # Curated, topic-verified source takes precedence over generic search results.
-        import io, requests
-        response = requests.get(source_url, timeout=60,
-                                headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"})
-        response.raise_for_status()
-        with Image.open(io.BytesIO(response.content)) as source:
-            img = ImageOps.fit(source.convert("RGB"), (W_, H_), method=Image.Resampling.LANCZOS)
-        if source_treatment == "grayscale":
-            img = ImageOps.autocontrast(img.convert("L")).convert("RGB")
-        elif source_treatment == "cool_neutral":
-            img = ImageOps.autocontrast(img.convert("L")).convert("RGB")
-            img = ImageEnhance.Contrast(img).enhance(1.08)
-        img = ImageEnhance.Contrast(img).enhance(1.12)
-        img = ImageEnhance.Color(img).enhance(1.12)
-        print("curated image source loaded:", source_url.split("?")[0][:110])
-    elif art_prompt:
+        # Prefer a verified source, but never let one dead/rate-limited URL block
+        # the existing image-search and video-frame fallbacks.
+        try:
+            import io, requests
+            response = requests.get(source_url, timeout=60,
+                                    headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"})
+            response.raise_for_status()
+            with Image.open(io.BytesIO(response.content)) as source:
+                img = ImageOps.fit(source.convert("RGB"), (W_, H_), method=Image.Resampling.LANCZOS)
+            if source_treatment == "grayscale":
+                img = ImageOps.autocontrast(img.convert("L")).convert("RGB")
+            elif source_treatment == "cool_neutral":
+                img = ImageOps.autocontrast(img.convert("L")).convert("RGB")
+                img = ImageEnhance.Contrast(img).enhance(1.08)
+            img = ImageEnhance.Contrast(img).enhance(1.12)
+            if source_treatment != "grayscale":
+                img = ImageEnhance.Color(img).enhance(1.12)
+            print("curated image source loaded:", source_url.split("?")[0][:110])
+        except Exception as e:
+            print("curated image source failed; using fallback:", str(e)[:160])
+    if img is None and art_prompt:
         try:
             art = ai_art(art_prompt, vertical=vertical)
             if art is not None:
