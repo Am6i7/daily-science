@@ -908,7 +908,7 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None, source_url=None, source_credit=None, source_treatment=None):
+               vertical=False, subject=None, source_url=None, source_credit=None, source_treatment=None, source_crop=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -944,8 +944,14 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             response = requests.get(source_url, timeout=60,
                                     headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"})
             response.raise_for_status()
-            with Image.open(io.BytesIO(response.content)) as source:
-                img = ImageOps.fit(source.convert("RGB"), (W_, H_), method=Image.Resampling.LANCZOS)
+            with Image.open(io.BytesIO(response.content)) as opened:
+                source = ImageOps.exif_transpose(opened).convert("RGB")
+                if source_crop:
+                    left, top, right, bottom = source_crop
+                    sw, sh = source.size
+                    box = (int(left * sw), int(top * sh), int(right * sw), int(bottom * sh))
+                    source = source.crop(box)
+                img = ImageOps.fit(source, (W_, H_), method=Image.Resampling.LANCZOS)
             if source_treatment == "grayscale":
                 img = ImageOps.autocontrast(img.convert("L")).convert("RGB")
             elif source_treatment == "cool_neutral":
