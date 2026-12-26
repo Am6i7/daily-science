@@ -802,6 +802,12 @@ def chapters(scenes, starts, total):
 
 
 def ai_art(prompt, vertical=False):
+    # Once the provider reports exhausted quota, skip further image-model calls
+    # for this process and let make_thumb use its photo/video-frame fallback.
+    if getattr(ai_art, "_quota_exhausted", False):
+        print("image generation quota unavailable; using photo fallback")
+        return None
+
     import io
     from PIL import Image
     from google.genai import types
@@ -834,7 +840,13 @@ def ai_art(prompt, vertical=False):
                     print("art OK with", n)
                     return Image.open(io.BytesIO(p.inline_data.data)).convert("RGB")
         except Exception as e:
-            print("art failed", n, str(e)[:150])
+            message = str(e)
+            print("art failed", n, message[:150])
+            lowered = message.lower()
+            if any(marker in lowered for marker in ("429", "resource_exhausted", "quota", "rate limit")):
+                ai_art._quota_exhausted = True
+                print("image generation quota/rate limit reached; switching to photo fallback for this run")
+                break
     return None
 
 
