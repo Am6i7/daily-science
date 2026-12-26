@@ -24,7 +24,7 @@ jobs:
           YTREFRESH: ${{ secrets.YTREFRESH_EDIT }}
       - if: always()  # نحفظ ما تم رفعه حتى لا يتكرر
         run: |
-          git add thumbs_pending.txt .thumbnail-upload-limit
+          git add -A
           git diff --cached --quiet && exit 0
           git config user.name bot
           git config user.email bot@example.com
