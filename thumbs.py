@@ -13,7 +13,7 @@ if sys.argv[1] == "render":
                 getattr(t, "id", "") == "SPACE" for t in getattr(n, "targets", [])):
             exec(ast.get_source_segment(src, n), g)
     out.mkdir(exist_ok=True)
-    shorts = {"cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4", "pBIoldC4A5s"}
+    shorts = {"cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4", "pBIoldC4A5s", "WtZ3qSAS6Tc"}
     # نحفظ الصورة المختارة حتى تتشارك نسخ المقارنة الخلفية نفسها
     fetch, cache = g["pixabay_photo"], {}
 
