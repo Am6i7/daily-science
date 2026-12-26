@@ -40,12 +40,14 @@ if sys.argv[1] == "render":
         source_url = entry[4] if len(entry) > 4 else None
         source_credit = entry[5] if len(entry) > 5 else None
         source_treatment = entry[6] if len(entry) > 6 else None
+        source_crop = entry[7] if len(entry) > 7 else None
         if only and vid not in only:
             continue
         try:  # فشل صورة واحدة لا يضيّع الباقي
             g["make_thumb"](text, out=str(out / f"{vid}.jpg"), art_prompt=art_prompt, photo_query=query,
                             vertical=vid in shorts, subject=subject, source_url=source_url,
-                            source_credit=source_credit, source_treatment=source_treatment)
+                            source_credit=source_credit, source_treatment=source_treatment,
+                            source_crop=source_crop)
             if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
                 g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
             print(time.strftime("%H:%M:%S"), "rendered", vid)
