@@ -25,6 +25,20 @@ def fit_frame_filter(width, height, fps=30, enhance=True):
         filters += ",eq=contrast=1.05:saturation=1.12"
     return filters + ",format=yuv420p"
 
+
+def ass_style_line(name, font_size, primary_color, outline, shadow, alignment, margin_v):
+    """Return a valid 15-field ASS style row (without the 'Style: ' prefix)."""
+    if int(font_size) <= 0 or int(outline) < 0 or int(shadow) < 0:
+        raise ValueError("font size must be positive and outline/shadow non-negative")
+    if not 1 <= int(alignment) <= 9 or int(margin_v) < 0:
+        raise ValueError("ASS alignment must be 1..9 and margin must be non-negative")
+    return (
+        f"{name},Noto Naskh Arabic,{int(font_size)},{primary_color},"
+        "&H80000000,&H80000000,1,1,"
+        f"{int(outline)},{int(shadow)},{int(alignment)},60,60,{int(margin_v)},1"
+    )
+
+
 def validate_short_payload(short, min_words=60, max_words=90):
     scenes = short.get("scenes") if isinstance(short, dict) else None
     if not isinstance(scenes, list) or not 4 <= len(scenes) <= 5:
@@ -80,7 +94,8 @@ def validate_media_file(path, runner=subprocess.run, expected_width=None, expect
     if duration <= 0:
         raise ValueError(f"{target.name} has invalid duration")
     decoded = runner(
-        ["ffmpeg", "-v", "error", "-i", str(target), "-f", "null", "-"],
+        ["ffmpeg", "-v", "error", "-xerror", "-i", str(target),
+         "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"],
         capture_output=True, text=True
     )
     if decoded.returncode != 0:
