@@ -1179,12 +1179,25 @@ def upload(yt, path, title, description, tags, loc=None):
 
 
 yt = None
+yt_edit = None
 if not DRY_RUN:
     creds = Credentials(None, refresh_token=os.environ["YTREFRESH"],
                         client_id=os.environ["YTCLIENTID"],
                         client_secret=os.environ["YTCLIENTSECRET"],
                         token_uri="https://oauth2.googleapis.com/token")
     yt = build("youtube", "v3", credentials=creds)
+
+    # videos.update requires an edit-capable OAuth scope; use the dedicated edit refresh token.
+    edit_refresh = os.environ.get("YTREFRESH_EDIT")
+    if edit_refresh:
+        edit_creds = Credentials(
+            None, refresh_token=edit_refresh,
+            client_id=os.environ.get("YTCLIENTID_EDIT") or os.environ["YTCLIENTID"],
+            client_secret=os.environ.get("YTCLIENTSECRET_EDIT") or os.environ["YTCLIENTSECRET"],
+            token_uri="https://oauth2.googleapis.com/token")
+        yt_edit = build("youtube", "v3", credentials=edit_creds)
+    else:
+        yt_edit = yt
 
 # نهاية الفيديو الطويل: دعوة للاشتراك بصوت المعلّق نفسه (لا تضاف للـShort حتى يبقى حلقة متصلة)
 outro = {"narration": "اشْتَرِكُوا فِي الْقَنَاةِ، وَفَعِّلُوا الْجَرَسَ، لِيَصِلَكُمْ كُلُّ جَدِيدٍ.",
@@ -1269,7 +1282,7 @@ print("long video uploaded privately:", resp["id"])
 cover = None
 try:
     cover = thumbnail()
-    yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
+    yt_edit.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
     print("thumbnail OK")
 except Exception as e:
     print("thumbnail failed:", e)
@@ -1295,7 +1308,7 @@ if short_path:
         print("short video uploaded privately:", sr["id"])
 
         def update_video_status(video_id, status):
-            return yt.videos().update(
+            return yt_edit.videos().update(
                 part="status", body={"id": video_id, "status": status}
             ).execute()
 
@@ -1309,7 +1322,7 @@ if short_path:
         try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
             cover = short_thumbnail(sd)
             time.sleep(180)
-            yt.thumbnails().set(videoId=sr["id"], media_body=MediaFileUpload(cover)).execute()
+            yt_edit.thumbnails().set(videoId=sr["id"], media_body=MediaFileUpload(cover)).execute()
             print("short thumbnail OK")
         except Exception as e:
             print("short thumbnail failed:", e)
