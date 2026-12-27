@@ -1,0 +1,21 @@
+name: image-candidates
+on:
+  push:
+    branches: [image-candidates]
+    paths: ['find.py']
+permissions:
+  contents: write
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests pillow
+      - run: python -u find.py
+      - run: |
+          git config user.name bot
+          git config user.email bot@example.com
+          git add -f cand
+          git commit -qm candidates
+          git push -q
