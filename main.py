@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib
 from google import genai
 import edge_tts
-from voice_engine import synthesize_azure
+from voice_engine import synthesize_google_msa
 from media_qc import validate_media_file, validate_short_payload
 from publishing import publish_pair
 from google.oauth2.credentials import Credentials
@@ -640,8 +640,8 @@ def whole_narration(scenes, D, provider="gemini", model=None):
     # المسافة الواحدة تحافظ على تدفق السرد ولا تفرض فواصل فقرات طويلة بين المشاهد.
     text = " ".join(sc["narration"].strip() for sc in scenes)
     raw, full = D / f"{provider}.wav", D / f"{provider}44.wav"
-    if provider == "azure":
-        synthesize_azure(text, raw)
+    if provider == "google":
+        synthesize_google_msa(text, raw)
     else:
         gemini_tts(text, raw, model)
     length = to_wav(raw, full)
@@ -675,36 +675,31 @@ def whole_narration(scenes, D, provider="gemini", model=None):
 
 
 def narrate(scenes, D):
-    """أولوية Azure Yemen عند ضبطه، ثم Gemini، ثم Edge؛ ولا نمزج أصواتاً مختلفة داخل الفيديو."""
-    engine = (os.environ.get("VOICEENGINE") or "auto").strip().lower()
-    azure_ready = bool(os.environ.get("AZURE_SPEECH_KEY") and os.environ.get("AZURE_SPEECH_REGION"))
-
-    if engine != "edge" and engine in ("auto", "azure") and azure_ready:
+    """Priority: Google Chirp 3 HD Modern Standard Arabic, then Gemini, then Edge."""
+    engine = (os.environ.get("VOICEENGINE") or "google").strip().lower()
+    if engine in ("auto", "google", "google_msa"):
         for attempt in (1, 2):
             try:
-                out = whole_narration(scenes, D, provider="azure")
-                print("voice: Azure Speech", os.environ.get("AZURE_SPEECH_VOICE") or "ar-YE-SalehNeural")
+                out = whole_narration(scenes, D, provider="google")
+                print("voice: Google Cloud Chirp 3 HD", os.environ.get("GOOGLE_TTS_VOICE") or "ar-XA-Chirp3-HD-Orus",
+                      "(Modern Standard Arabic)")
                 return out
             except Exception as e:
-                print("Azure voice failed", f"attempt {attempt}/2:", str(e)[:180])
+                print("Google MSA voice failed", f"attempt {attempt}/2:", str(e)[:180])
                 if attempt == 1 and isinstance(e, ValueError):
                     continue
                 break
-    elif engine in ("auto", "azure") and not azure_ready:
-        print("Azure Speech not configured; using the next available voice engine")
-
-    if engine != "edge" and engine in ("auto", "azure", "gemini"):
+    if engine != "edge":
         for model in TTS_MODELS:
             for attempt in (1, 2):
                 try:
                     out = whole_narration(scenes, D, provider="gemini", model=model)
-                    print("voice: Gemini", model, f"(attempt {attempt}/2)")
+                    print("voice: Gemini fallback", model, f"(attempt {attempt}/2)")
                     return out
                 except Exception as e:
                     print("Gemini voice failed", model, f"attempt {attempt}/2:", str(e)[:150])
                     if not isinstance(e, ValueError):
                         break
-
     out = []
     for i, sc in enumerate(scenes):
         a, wav = D / f"a{i}.mp3", D / f"v{i}.wav"
