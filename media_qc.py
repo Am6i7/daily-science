@@ -86,3 +86,9 @@ def validate_media_file(path, runner=subprocess.run, expected_width=None, expect
     if decoded.returncode != 0:
         raise RuntimeError(f"ffmpeg decode check failed for {target.name}")
     return duration
+
+def validate_long_file(path, runner=subprocess.run):
+    """Require a rendered long-form video to be exactly 1280x720."""
+    return validate_media_file(
+        path, runner=runner, expected_width=1280, expected_height=720
+    )
