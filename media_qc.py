@@ -39,6 +39,32 @@ def ass_style_line(name, font_size, primary_color, outline, shadow, alignment, m
     )
 
 
+
+def _english_phrase(value, field, minimum, maximum):
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be an English phrase")
+    words = value.strip().split()
+    if not minimum <= len(words) <= maximum:
+        raise ValueError(f"{field} must contain {minimum} to {maximum} words")
+    if any(not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", word) for word in words):
+        raise ValueError(f"{field} must contain English words only")
+    return words
+
+
+def _required_text(data, key, max_length=None):
+    value = data.get(key) if isinstance(data, dict) else None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"missing or empty field: {key}")
+    if max_length is not None and len(value.strip()) > max_length:
+        raise ValueError(f"{key} must be no more than {max_length} characters")
+    return value.strip()
+
+
+def _no_arabic_diacritics(value, field):
+    if re.search(r"[\u064B-\u065F\u0670]", value):
+        raise ValueError(f"{field} must not contain Arabic diacritics")
+
+
 def validate_short_payload(short, min_words=60, max_words=90):
     scenes = short.get("scenes") if isinstance(short, dict) else None
     if not isinstance(scenes, list) or not 4 <= len(scenes) <= 5:
@@ -46,6 +72,8 @@ def validate_short_payload(short, min_words=60, max_words=90):
     if any(not isinstance(s, dict) or not str(s.get("narration", "")).strip()
            or not str(s.get("visual_query_en", "")).strip() for s in scenes):
         raise ValueError("Short contains an incomplete scene")
+    for scene in scenes:
+        _english_phrase(scene["visual_query_en"], "Short visual_query_en", 2, 4)
     words = sum(len(str(s["narration"]).split()) for s in scenes)
     if not min_words <= words <= max_words:
         raise ValueError(f"Short must contain {min_words} to {max_words} words, got {words}")
@@ -53,6 +81,73 @@ def validate_short_payload(short, min_words=60, max_words=90):
     if not first or len(first.split()) > 8:
         raise ValueError("Short opening sentence must contain no more than 8 words")
     return words
+
+
+def validate_long_payload(payload, min_words=300, max_words=380):
+    """Validate the complete script and metadata contract before rendering."""
+    if not isinstance(payload, dict):
+        raise ValueError("video payload must be a JSON object")
+
+    for key, limit in (("title", 70), ("title_en", 70), ("title_es", 70), ("title_pt", 70)):
+        _required_text(payload, key, limit)
+    for key in ("topic", "description", "description_en", "description_es", "description_pt",
+                "thumb_art_prompt"):
+        _required_text(payload, key)
+
+    scenes = payload.get("scenes")
+    if not isinstance(scenes, list) or not 8 <= len(scenes) <= 10:
+        raise ValueError("long-form video must contain 8 to 10 complete scenes")
+
+    total_words = 0
+    for index, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict):
+            raise ValueError(f"scene {index} must be an object")
+        narration = _required_text(scene, "narration")
+        _english_phrase(scene.get("visual_query_en"), f"scene {index} visual_query_en", 2, 4)
+        chapter = _required_text(scene, "chapter")
+        if not 2 <= len(chapter.split()) <= 4:
+            raise ValueError(f"scene {index} chapter must contain 2 to 4 words")
+        _no_arabic_diacritics(chapter, f"scene {index} chapter")
+        sentence_count = len([part for part in re.split(r"[.!؟?؛]+", narration) if part.strip()])
+        if not 2 <= sentence_count <= 3:
+            raise ValueError(f"scene {index} narration must contain 2 to 3 sentences")
+        total_words += len(narration.split())
+
+    if not min_words <= total_words <= max_words:
+        raise ValueError(f"long-form narration must contain {min_words} to {max_words} words, got {total_words}")
+
+    tags = payload.get("tags")
+    if not isinstance(tags, list) or not 8 <= len(tags) <= 12 or any(not isinstance(tag, str) or not tag.strip() for tag in tags):
+        raise ValueError("tags must contain 8 to 12 non-empty strings")
+    sources = payload.get("sources")
+    if not isinstance(sources, list) or not 2 <= len(sources) <= 4 or any(not isinstance(source, str) or not source.strip() for source in sources):
+        raise ValueError("sources must contain 2 to 4 non-empty strings")
+
+    thumb_text = _required_text(payload, "thumb_text")
+    if not 2 <= len(thumb_text.split()) <= 4:
+        raise ValueError("thumb_text must contain 2 to 4 words")
+    _no_arabic_diacritics(thumb_text, "thumb_text")
+    _english_phrase(payload.get("thumb_query_en"), "thumb_query_en", 1, 3)
+    _english_phrase(payload.get("subject_en"), "subject_en", 1, 2)
+    accent = _required_text(payload, "thumb_accent")
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", accent):
+        raise ValueError("thumb_accent must be a six-digit HEX color")
+    if re.search(r"[\u0600-\u06FF]", payload["thumb_art_prompt"]):
+        raise ValueError("thumb_art_prompt must be in English")
+
+    short = payload.get("short")
+    if not isinstance(short, dict):
+        raise ValueError("missing Short: both daily formats are required")
+    for key, limit in (("title", 60), ("title_en", 60), ("title_es", 60), ("title_pt", 60)):
+        _required_text(short, key, limit)
+    for key in ("description", "description_en", "description_es", "description_pt"):
+        _required_text(short, key)
+    hook = _required_text(short, "hook_text")
+    if not 2 <= len(hook.split()) <= 4:
+        raise ValueError("Short hook_text must contain 2 to 4 words")
+    _no_arabic_diacritics(hook, "Short hook_text")
+    validate_short_payload(short)
+    return total_words
 
 
 def validate_media_file(path, runner=subprocess.run, expected_width=None, expected_height=None):
