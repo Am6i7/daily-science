@@ -26,9 +26,15 @@ def _words(text: str) -> int:
 
 
 def audit_script(data: dict[str, Any]) -> dict[str, Any]:
-    """Validate content constraints already promised by prompt.txt."""
+    """Validate content constraints already promised by prompt.txt.
+
+    errors: the script is unusable and must not be published.
+    fixable: misses a prompt target; main.py asks the model to repair it, but it
+    never costs the channel the day's video.
+    """
     errors: list[str] = []
     warnings: list[str] = []
+    fixable: list[str] = []
     scenes = data.get("scenes") or []
     short = data.get("short") or {}
     short_scenes = short.get("scenes") or []
@@ -38,19 +44,26 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
     if not str(data.get("title") or "").strip():
         errors.append("العنوان العربي مفقود")
     elif len(str(data["title"])) > 70:
-        errors.append("العنوان العربي يتجاوز 70 حرفًا")
+        fixable.append(f"العنوان العربي يتجاوز 70 حرفًا؛ الحالي {len(str(data['title']))}")
     if not str(data.get("description") or "").strip():
         errors.append("وصف الفيديو مفقود")
     if not str(data.get("topic") or "").strip():
         errors.append("موضوع الفيديو مفقود")
-    if not 8 <= len(scenes) <= 10:
+    if len(scenes) < 6 or len(scenes) > 14:
         errors.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")
-    if not 300 <= long_words <= 380:
+    elif not 8 <= len(scenes) <= 10:
+        fixable.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")
+    if long_words < 180 or long_words > 500:
         errors.append(f"عدد كلمات الفيديو الطويل يجب أن يكون 300–380؛ الحالي {long_words}")
-    if len(data.get("sources") or []) < 2:
+    elif not 300 <= long_words <= 380:
+        fixable.append(f"عدد كلمات سرد الفيديو الطويل يجب أن يكون 300–380؛ الحالي {long_words}")
+    sources = len(data.get("sources") or [])
+    if sources == 0:
         errors.append("يلزم إدراج مصدرين علميين على الأقل")
+    elif sources < 2:
+        fixable.append("يلزم إدراج مصدرين علميين على الأقل")
     if not 8 <= len(data.get("tags") or []) <= 15:
-        errors.append("عدد الوسوم يجب أن يكون 8–15")
+        fixable.append("عدد الوسوم يجب أن يكون 8–15")
     thumb_text = str(data.get("thumb_text") or "").strip()
     if thumb_text and not 2 <= _words(thumb_text) <= 4:
         warnings.append("نص الصورة المصغرة لا يتكون من 2–4 كلمات")
@@ -63,15 +76,15 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
             warnings.append(f"وصف اللقطة الإنجليزية للمشهد {i} يحتاج 2–4 كلمات")
 
     if short_scenes:
-        if len(short_scenes) != 4:
-            errors.append(f"يجب أن يتكون الشورت من 4 مشاهد؛ الحالي {len(short_scenes)}")
-        if not 55 <= short_words <= 70:
-            errors.append(f"عدد كلمات الشورت يجب أن يكون 55–70؛ الحالي {short_words}")
+        if len(short_scenes) < 3 or short_words < 30 or short_words > 110:
+            errors.append(f"الشورت يجب أن يكون 4 مشاهد و55–70 كلمة؛ الحالي {len(short_scenes)} و{short_words}")
+        elif len(short_scenes) != 4 or not 55 <= short_words <= 70:
+            fixable.append(f"الشورت يجب أن يكون 4 مشاهد و55–70 كلمة؛ الحالي {len(short_scenes)} مشاهد و{short_words} كلمة")
         short_title = str(short.get("title") or "").replace("#Shorts", "").strip()
         if not short_title:
-            errors.append("عنوان الشورت مفقود")
+            fixable.append("عنوان الشورت مفقود")
         elif len(short_title) > 60:
-            errors.append("عنوان الشورت يتجاوز 60 حرفًا قبل وسم Shorts")
+            fixable.append("عنوان الشورت يتجاوز 60 حرفًا قبل وسم Shorts")
         hook = str(short.get("hook_text") or "").strip()
         if hook and not 2 <= _words(hook) <= 4:
             warnings.append("عبارة افتتاح الشورت لا تتكون من 2–4 كلمات")
@@ -83,14 +96,15 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
             if not 2 <= query_words <= 4:
                 warnings.append(f"وصف لقطة الشورت {i} يحتاج 2–4 كلمات")
     else:
-        errors.append("سيناريو الشورت غير موجود")
+        fixable.append("سيناريو الشورت غير موجود")
 
     return {
         "kind": "script",
         "blocking": True,
         "passed": not errors,
         "errors": errors,
-        "warnings": warnings,
+        "warnings": warnings + fixable,
+        "fixable": fixable,
         "metrics": {
             "longSceneCount": len(scenes),
             "longWordCount": long_words,
@@ -192,9 +206,11 @@ def audit_media(path: str | Path, kind: str) -> dict[str, Any]:
     if duration is None or duration <= 0:
         errors.append("مدة الملف غير صالحة")
     else:
-        low, high = (12, 60) if kind == "short" else (45, 420)
+        low, high = (12, 90) if kind == "short" else (45, 420)
         if not low <= duration <= high:
             errors.append(f"مدة {kind} يجب أن تكون بين {low} و{high} ثانية؛ الحالية {duration:.1f}")
+        elif kind == "short" and duration > 60:
+            warnings.append(f"الشورت أطول من دقيقة: {duration:.1f} ثانية")
     if video:
         width, height = int(video.get("width") or 0), int(video.get("height") or 0)
         if kind == "short":

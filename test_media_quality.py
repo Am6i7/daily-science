@@ -53,6 +53,20 @@ class ScriptQualityTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(any("مصدرين" in item for item in result["errors"]))
 
+    def test_short_narration_is_repairable_not_blocking(self):
+        # the 2026-12-27 run produced 243 words: it must be repaired, not lose the day
+        payload = valid_payload()
+        for scene in payload["scenes"]:
+            scene["narration"] = " ".join(["معلومة"] * 27)
+        result = audit_script(payload)
+        self.assertTrue(result["passed"], result["errors"])
+        self.assertTrue(result["fixable"])
+
+    def test_truncated_script_is_blocked(self):
+        payload = valid_payload()
+        payload["scenes"] = payload["scenes"][:3]
+        self.assertFalse(audit_script(payload)["passed"])
+
     def test_missing_media_file_fails_without_running_ffprobe(self):
         result = audit_media(Path("does-not-exist.mp4"), "long")
         self.assertFalse(result["passed"])

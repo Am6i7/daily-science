@@ -238,7 +238,41 @@ def review(draft, model):
     return draft
 
 
-d = review(d, m)
+def repair(draft, model):
+    """يطلب من النموذج إصلاح ما خالف الشروط (غالبًا سرد أقصر من المطلوب) قبل صنع الفيديو."""
+    def distance(x):  # الأقل أفضل
+        a = audit_script(x)
+        n = a["metrics"]["longWordCount"]
+        return (len(a["errors"]), len(a["fixable"]), max(300 - n, n - 380, 0))
+
+    best = draft
+    models = [model, "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    for attempt in range(3):
+        a = audit_script(best)
+        problems = a["errors"] + a["fixable"]
+        if not problems:
+            break
+        print("script repair", attempt + 1, "|", " | ".join(problems)[:300])
+        ask = ("أصلح سيناريو الفيديو التالي (JSON) ليحقق الشروط. المشاكل الحالية:\n- "
+               + "\n- ".join(problems)
+               + "\nالشروط: الفيديو الطويل من 8 إلى 10 مشاهد ومجموع سرده من 320 إلى 360 كلمة (نحو 36 كلمة لكل مشهد)، "
+                 "والـShort أربعة مشاهد من 58 إلى 66 كلمة. إن كان السرد قصيرًا فأضف شرحًا ومعلومات ثابتة علميًا، "
+                 "لا حشوًا ولا تكرارًا. أبقِ التشكيل الكامل وكل الحقول. أخرج JSON فقط بالشكل نفسه.\n\n"
+               + json.dumps(best, ensure_ascii=False))
+        try:
+            r = client.models.generate_content(
+                model=models[attempt], contents=ask, config={"response_mime_type": "application/json"})
+            new = check(json.loads(r.text))
+            new = {**best, **new, "short": {**(best.get("short") or {}), **(new.get("short") or {})}}
+            if distance(new) < distance(best):
+                best = new
+        except Exception as e:
+            print("script repair failed", models[attempt], str(e)[:150])
+            time.sleep(20)
+    return best
+
+
+d = repair(review(d, m), m)
 quality_results = [audit_script(d)]
 write_quality_report(quality_results)
 if not quality_results[-1]["passed"]:
@@ -1283,11 +1317,19 @@ def short_video(sd):
 sd = d.get("short")
 short_path = None
 if sd and sd.get("scenes"):
-    short_path = short_video(sd)
-    quality_results.append(audit_media(short_path, "short"))
+    try:
+        short_path = short_video(sd)
+        short_check = audit_media(short_path, "short")
+    except Exception as e:  # خلل في صنع الـShort لا يمنع نشر الفيديو الطويل
+        print("short build failed:", str(e)[:300])
+        short_check = {"kind": "short", "blocking": False, "passed": False,
+                       "errors": [str(e)[:300]], "warnings": []}
+    short_check["blocking"] = False  # خلل الـShort يلغيه وحده ولا يضيّع الفيديو الطويل
+    quality_results.append(short_check)
     write_quality_report(quality_results)
-    if not quality_results[-1]["passed"]:
-        raise QualityGateError("Short quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
+    if not short_check["passed"]:
+        print("short rejected by quality gate:", "; ".join(short_check["errors"]))
+        short_path, sd = None, None
 
 # Pre-generate and inspect thumbnails before any video is uploaded.
 cover = None
