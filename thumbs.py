@@ -38,11 +38,14 @@ if sys.argv[1] == "render":
     for vid, entry in items.items():
         text, query, subject = entry[:3]
         art_prompt = entry[3] if len(entry) > 3 else None
+        background_url = entry[4] if len(entry) > 4 else None
+        background_center = tuple(entry[5]) if len(entry) > 5 and isinstance(entry[5], list) and len(entry[5]) == 2 else (0.5, 0.5)
         if only and vid not in only:
             continue
         try:  # فشل صورة واحدة لا يضيّع الباقي
             g["make_thumb"](text, out=str(out / f"{vid}.jpg"), art_prompt=art_prompt, photo_query=query,
-                            vertical=vid in shorts, subject=subject)
+                            vertical=vid in shorts, subject=subject,
+                            background_url=background_url, background_center=background_center)
             if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
                 g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
             print(time.strftime("%H:%M:%S"), "rendered", vid)
@@ -86,6 +89,34 @@ else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في
             continue
         left.remove(vid)
         print("uploaded", vid)
+        # Preserve source attribution for Creative Commons / NASA imagery.
+        try:
+            credit = items.get(vid, [None] * 7)[6]
+            if credit:
+                current = yt.videos().list(part="snippet", id=vid).execute().get("items", [])
+                if current:
+                    snippet = current[0]["snippet"]
+                    description = snippet.get("description", "")
+                    marker = "مصدر الصورة المصغّرة:"
+                    if marker not in description:
+                        snippet["description"] = (description.rstrip() + "\\n\\n" + credit)[:4900]
+                        body_snippet = {
+                            "title": snippet["title"],
+                            "description": snippet["description"],
+                            "categoryId": snippet["categoryId"],
+                            "tags": snippet.get("tags", []),
+                        }
+                        if snippet.get("defaultLanguage"):
+                            body_snippet["defaultLanguage"] = snippet["defaultLanguage"]
+                        if snippet.get("defaultAudioLanguage"):
+                            body_snippet["defaultAudioLanguage"] = snippet["defaultAudioLanguage"]
+                        yt.videos().update(
+                            part="snippet",
+                            body={"id": vid, "snippet": body_snippet},
+                        ).execute()
+                        print("thumbnail source credit added", vid)
+        except Exception as e:
+            print("thumbnail source credit warning", vid, type(e).__name__, str(e)[:180])
     pending.write_text("".join(v + "\n" for v in left))
     print("still pending:", len(left))
     raise SystemExit(75 if limited else 1 if failed else 0)
