@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from media_qc import fit_frame_filter, validate_short_payload, validate_media_file, validate_long_file
+from media_qc import ass_style_line, fit_frame_filter, validate_short_payload, validate_media_file, validate_long_file
 
 
 def scenes(words=70, count=4):
@@ -25,6 +25,31 @@ def scenes(words=70, count=4):
         out[-1]["narration"] += " ويضيف ذلك دليلاً مهماً لفهم الظاهرة"
         current = sum(len(x["narration"].split()) for x in out)
     return out
+
+
+
+class AssStyleTests(unittest.TestCase):
+    def test_subtitle_style_uses_valid_ass_field_order(self):
+        fields = ass_style_line("Sub", 64, "&H00FFFFFF", 5, 2, 2, 80).split(",")
+        self.assertEqual(len(fields), 15)
+        self.assertEqual(fields[0], "Sub")
+        self.assertEqual(fields[1], "Noto Naskh Arabic")
+        self.assertEqual(fields[2], "64")
+        self.assertEqual(fields[6], "1")
+        self.assertEqual(fields[7], "1")
+        self.assertEqual(fields[10], "2")
+        self.assertEqual(fields[13], "80")
+        self.assertEqual(fields[14], "1")
+
+    def test_hook_style_uses_top_center_alignment(self):
+        fields = ass_style_line("Hook", 86, "&H0000DDFF", 7, 8, 8, 260).split(",")
+        self.assertEqual(len(fields), 15)
+        self.assertEqual(fields[10], "8")
+        self.assertEqual(fields[13], "260")
+
+    def test_rejects_invalid_ass_alignment(self):
+        with self.assertRaisesRegex(ValueError, "alignment"):
+            ass_style_line("Sub", 64, "&H00FFFFFF", 5, 2, 0, 80)
 
 
 class FrameFitFilterTests(unittest.TestCase):
