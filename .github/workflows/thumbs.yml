@@ -22,7 +22,52 @@ jobs:
           git config user.name bot
           git config user.email bot@example.com
           git fetch -q origin thumbs-preview && git checkout FETCH_HEAD -- thumbs || true
-      - run: python -u thumbs.py render
+      - name: Render requested thumbnails
+        run: python -u thumbs.py render
         env:
           PIXABAYKEY: ${{ secrets.PIXABAYKEY }}
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+          THUMBNAIL_RENDER_ONLY: "true"
+      - name: Validate and stage generated thumbnails
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, shutil
+          from pathlib import Path
+          from PIL import Image
+          requested = [x.strip() for x in Path(".thumbs-request").read_text().splitlines() if x.strip()]
+          shorts = {"cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4", "pBIoldC4A5s", "WtZ3qSAS6Tc"}
+          approved = Path("thumbs_approved")
+          approved.mkdir(exist_ok=True)
+          good = []
+          for vid in requested:
+              src = Path("thumbs") / f"{vid}.jpg"
+              if not src.is_file():
+                  print("NOT GENERATED:", vid)
+                  continue
+              try:
+                  with Image.open(src) as im:
+                      im.verify()
+                  with Image.open(src) as im:
+                      expected = (1080, 1920) if vid in shorts else (1280, 720)
+                      if im.size != expected:
+                          raise ValueError(f"wrong dimensions {im.size}, expected {expected}")
+                      if src.stat().st_size > 2_000_000:
+                          raise ValueError("over 2 MB")
+                  shutil.copy2(src, approved / src.name)
+                  good.append(vid)
+                  print("STAGED:", vid)
+              except Exception as e:
+                  print("REJECTED:", vid, str(e))
+          Path("thumbs_rendered.txt").write_text("\\n".join(good) + ("\\n" if good else ""))
+          print(f"Staged {len(good)} of {len(requested)} requested images.")
+          PY
+          git add thumbs_approved thumbs_rendered.txt
+          git diff --cached --quiet || (git commit -m "stage corrected science thumbnails" && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corrected-thumbnails-preview
+          path: thumbs/*.jpg
+          if-no-files-found: ignore
+          retention-days: 7
