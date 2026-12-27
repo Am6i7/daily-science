@@ -63,7 +63,12 @@ jobs:
           print(f"Staged {len(good)} of {len(requested)} requested images.")
           PY
           git add thumbs_approved thumbs_rendered.txt
-          git diff --cached --quiet || (git commit -m "stage corrected science thumbnails" && git push)
+          if ! git diff --cached --quiet; then
+            git commit -m "stage corrected science thumbnails"
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:main
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
