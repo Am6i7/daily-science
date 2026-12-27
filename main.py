@@ -1049,11 +1049,15 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
     if background_url:
         try:
             import io
-            response = requests.get(
-                background_url,
-                headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"},
-                timeout=60,
-            )
+            for attempt in range(5):  # Wikimedia يرد 429 عند تتابع الطلبات
+                response = requests.get(
+                    background_url,
+                    headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0 (https://github.com/Am6i7/daily-science)"},
+                    timeout=60,
+                )
+                if response.status_code != 429 or attempt == 4:
+                    break
+                time.sleep(30 * (attempt + 1))
             response.raise_for_status()
             source_image = Image.open(io.BytesIO(response.content)).convert("RGB")
             img = ImageOps.fit(source_image, (W_, H_), centering=background_center)

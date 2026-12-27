@@ -7,7 +7,7 @@ out = pathlib.Path("thumbs")
 if sys.argv[1] == "render":
     import requests
     g = {"re": re, "requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess,
-         "ai_art": None, "THUMBNAIL_RENDER_ONLY": True}
+         "ai_art": None, "time": time}
     src = open("main.py", encoding="utf-8").read()
     for n in ast.parse(src).body:  # نستعير دالتي الصورة من main.py دون تشغيله
         if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo", "nasa_photos", "ai_art") or any(

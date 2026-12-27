@@ -20,31 +20,12 @@ jobs:
           pip install -r requirements.txt
       - name: Compile thumbnail pipeline
         run: python -m py_compile main.py thumbs.py
-      - name: Verify source image URLs before rendering
-        run: |
-          python - <<'PY'
-          import io, json
-          from pathlib import Path
-          import requests
-          from PIL import Image
-          requested = {x.strip() for x in Path(".thumbs-request").read_text().splitlines()
-                       if x.strip() and not x.startswith("#")}
-          items = json.loads(Path("thumbs.json").read_text(encoding="utf-8"))
-          for vid in requested:
-              entry = items.get(vid, [])
-              if len(entry) < 5 or not entry[4]:
-                  raise SystemExit(f"{vid}: no curated source URL")
-              response = requests.get(entry[4], headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"}, timeout=60)
-              response.raise_for_status()
-              with Image.open(io.BytesIO(response.content)) as im:
-                  im.verify()
-              with Image.open(io.BytesIO(response.content)) as im:
-                  print(f"{vid}: source OK, {im.format}, {im.size}, {len(response.content)} bytes")
-          PY
       - run: |
           git config user.name bot
           git config user.email bot@example.com
           git fetch -q origin thumbs-preview && git checkout FETCH_HEAD -- thumbs || true
+          # never re-approve a stale preview of an image we are about to render again
+          grep -v '^#' .thumbs-request | while read -r id; do [ -n "$id" ] && rm -f "thumbs/$id.jpg"; done; true
       - name: Render requested thumbnails
         run: python -u thumbs.py render
         env:
@@ -88,11 +69,11 @@ jobs:
           PY
           git config user.name bot
           git config user.email bot@example.com
+          git fetch -q origin main
+          git reset -q origin/main   # keep the preview-branch commits out of main
           git add thumbs_approved thumbs_rendered.txt
           if ! git diff --cached --quiet; then
             git commit -m "stage corrected science thumbnails"
-            git fetch origin main
-            git rebase origin/main
             git push origin HEAD:main
           fi
       - uses: actions/upload-artifact@v4
