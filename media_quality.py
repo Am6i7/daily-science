@@ -10,6 +10,7 @@ import re
 import subprocess
 from pathlib import Path
 from typing import Any
+from datetime import datetime, timezone
 
 
 class QualityGateError(RuntimeError):
@@ -86,6 +87,7 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "kind": "script",
+        "blocking": True,
         "passed": not errors,
         "errors": errors,
         "warnings": warnings,
@@ -143,7 +145,7 @@ def audit_media(path: str | Path, kind: str) -> dict[str, Any]:
     if kind not in {"long", "short"}:
         raise ValueError("kind must be 'long' or 'short'")
     if not file_path.is_file():
-        return {"kind": kind, "file": str(file_path), "passed": False,
+        return {"kind": kind, "blocking": True, "file": str(file_path), "passed": False,
                 "errors": ["ملف الفيديو غير موجود"], "warnings": [], "metrics": metrics}
 
     size = file_path.stat().st_size
@@ -261,6 +263,7 @@ def audit_media(path: str | Path, kind: str) -> dict[str, Any]:
 
     return {
         "kind": kind,
+        "blocking": True,
         "file": str(file_path),
         "passed": not errors,
         "errors": errors,
@@ -280,7 +283,7 @@ def audit_thumbnail(path: str | Path, vertical: bool = False) -> dict[str, Any]:
     warnings: list[str] = []
     metrics: dict[str, Any] = {"file": str(file_path)}
     if not file_path.is_file():
-        return {"kind": "thumbnail", "passed": False, "errors": ["الصورة المصغرة غير موجودة"],
+        return {"kind": "thumbnail", "blocking": False, "passed": False, "errors": ["الصورة المصغرة غير موجودة"],
                 "warnings": [], "metrics": metrics}
     try:
         from PIL import Image
@@ -301,14 +304,15 @@ def audit_thumbnail(path: str | Path, vertical: bool = False) -> dict[str, Any]:
                 errors.append("حجم الصورة يتجاوز 2 MB")
     except Exception as exc:
         errors.append("تعذّر فتح الصورة: " + str(exc)[:250])
-    return {"kind": "thumbnail", "passed": not errors, "errors": errors,
+    return {"kind": "thumbnail", "blocking": False, "passed": not errors, "errors": errors,
             "warnings": warnings, "metrics": metrics}
 
 
 def write_quality_report(results: list[dict[str, Any]], path: str | Path = "quality_report.json") -> None:
     payload = {
-        "generatedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
-        "passed": bool(results) and all(x.get("passed") for x in results),
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "passed": bool(results) and all(x.get("passed") or x.get("blocking") is False for x in results),
+        "attentionRequired": any((not x.get("passed")) or bool(x.get("warnings")) for x in results),
         "checks": results,
         "disclaimer": "Automated technical checks only; visual, factual and spoken-content review is still required.",
     }
