@@ -17,22 +17,29 @@
   "مصدر الصورة المصغّرة: DeadSeaIsrael3.jpg — تصوير xta11، أُطلقت إلى الملكية العامة. https://commons.wikimedia.org/wiki/File:DeadSeaIsrael3.jpg"
  ],
  "iiTOVVE6ZGc": [
-  "الشمس بيضاء حقاً؟",
+  "الشمس بيضاء حقًا؟",
   "white sun in black space blue Earth horizon NASA",
-  "اللون الأبيض الحقيقي للشمس خارج الغلاف الجوي",
-  "A scientifically accurate dramatic space view with a large clearly visible white solar disk against deep black space, a thin blue atmospheric limb of Earth near the lower edge, the sun must look white rather than orange or yellow, strong clean contrast, no text."
+  "لون الشمس الحقيقي",
+  null,
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/White_light%2C_October_13th_1989_%28noao-5008%29.tiff/lossy-page1-960px-White_light%2C_October_13th_1989_%28noao-5008%29.tiff.jpg",
+  [
+   0.5,
+   0.5
+  ],
+  "مصدر الصورة المصغّرة: NSO/AURA/NSF، CC BY 4.0. حُوّلت إلى ضوء أبيض وأضيف النص العربي. https://commons.wikimedia.org/wiki/File:White_light,_October_13th_1989_(noao-5008).tiff",
+  "white_disk"
  ],
  "X99XK1o8E2E": [
-  "أضواء فوق السحب؟",
+  "برق يصعد للفضاء؟",
   "red sprites upper atmosphere above thunderstorm night",
-  "ظواهر البرق الأحمر والومضات الجوية العليا",
-  "Accurate dramatic scientific photograph of a red sprite transient luminous event: one enormous vivid crimson branching jellyfish-like electrical column high above a distant dark thunderstorm, clearly separated from the cloud tops, full red tendrils visible against near-black upper atmosphere, lightning storm small and far below, high contrast, cinematic but scientifically plausible, no sunset, no aurora, no ordinary lightning bolt, no text or watermark.",
-  "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/ISS-44_Red_Sprites%2C_northwest_Mexico.jpg/1280px-ISS-44_Red_Sprites%2C_northwest_Mexico.jpg",
+  "البرق فوق السحب",
+  null,
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Gigantic_jet_NOIRLab.jpg/960px-Gigantic_jet_NOIRLab.jpg",
   [
-   0.25,
-   0.3
+   0.5,
+   0.0
   ],
-  "مصدر الصورة المصغّرة: NASA، صورة ISS044-E-45553 لظاهرة Red Sprites فوق عاصفة رعدية، ضمن الملكية العامة الأمريكية. https://commons.wikimedia.org/wiki/File:ISS-44_Red_Sprites,_northwest_Mexico.jpg"
+  "مصدر الصورة المصغّرة: International Gemini Observatory/NOIRLab/NSF/AURA/A. Smith، CC BY 4.0. عُدّلت بالقص وإضافة النص العربي. https://commons.wikimedia.org/wiki/File:Gigantic_jet_NOIRLab.jpg"
  ],
  "ANQ59vdtA14": [
   "ماء يفوق محيطات الأرض؟",
@@ -76,14 +83,14 @@
  "ImwigIbUyWI": [
   "المحيط بلا ملح؟",
   "sea salt crystals ocean wave macro close up",
-  "ملوحة مياه البحار والمحيطات",
-  "Ultra-detailed cinematic macro photograph: large sharp translucent sea-salt crystals in the immediate foreground, a vivid turquoise ocean wave and unmistakable blue sea behind them, dramatic side lighting makes the salt sparkle, rich deep-blue water, strong simple composition with salt crystals and ocean both instantly recognizable, no people, no text, no watermark.",
-  "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Salt-crystals.jpg/1280px-Salt-crystals.jpg",
+  "ملوحة البحار",
+  null,
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Dry_sea_salt%2C_Sero_Colorado_Ocean_Plateau%2C_San_Nicolas_Aruba.jpg/960px-Dry_sea_salt%2C_Sero_Colorado_Ocean_Plateau%2C_San_Nicolas_Aruba.jpg",
   [
-   0.5,
+   0.45,
    0.5
   ],
-  "مصدر الصورة المصغّرة: Salt-crystals.jpg — تصوير Nate Steiner، CC0 1.0. https://commons.wikimedia.org/wiki/File:Salt-crystals.jpg"
+  "مصدر الصورة المصغّرة: Ginelly.Q، CC0. عُدّلت بالقص وإضافة النص العربي. https://commons.wikimedia.org/wiki/File:Dry_sea_salt,_Sero_Colorado_Ocean_Plateau,_San_Nicolas_Aruba.jpg"
  ],
  "RrxDjUuftPg": [
   "الشمس تخدعك",
@@ -93,14 +100,15 @@
  "oCO0ffSrNzc": [
   "برق أحمر فوق العاصفة؟",
   "red sprite lightning above storm clouds portrait",
-  "ظاهرة البرق الأحمر فوق السحب الرعدية",
-  "Portrait 9:16 photorealistic scientific image of a single giant red sprite, tall branching crimson electrical tendrils glowing dramatically in the upper atmosphere above a distant dark thunderstorm cloud deck; keep the entire red sprite large in the central area and clearly separate from clouds, dark navy sky, strong luminous red against black, realistic atmospheric phenomenon, no sunset, no aurora, no ordinary ground lightning, no words or logos.",
-  "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/ISS-44_Red_Sprites%2C_northwest_Mexico.jpg/1280px-ISS-44_Red_Sprites%2C_northwest_Mexico.jpg",
+  "البرق فوق السحب",
+  null,
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Gigantic_Jet_from_Gemini_North.jpg/960px-Gigantic_Jet_from_Gemini_North.jpg",
   [
-   0.23,
-   0.28
+   0.82,
+   0.5
   ],
-  "مصدر الصورة المصغّرة: NASA، صورة ISS044-E-45553 لظاهرة Red Sprites فوق عاصفة رعدية، ضمن الملكية العامة الأمريكية. https://commons.wikimedia.org/wiki/File:ISS-44_Red_Sprites,_northwest_Mexico.jpg"
+  "مصدر الصورة المصغّرة: International Gemini Observatory/NOIRLab/NSF/AURA/A. Smith، CC BY 4.0. عُدّلت بالقص وإضافة النص العربي. https://commons.wikimedia.org/wiki/File:Gigantic_Jet_from_Gemini_North.jpg",
+  "lower"
  ],
  "tw45PTf62q4": [
   "أكبر خزان ماء!",
@@ -134,5 +142,31 @@
   "لماذا يختلف الزمن؟",
   "GPS satellite Earth orbit atomic clock",
   "النسبية والساعات الذرية في أقمار نظام GPS"
+ ],
+ "KHopiRCFl3c": [
+  "دمك أزرق حقًا؟",
+  "",
+  "لون الدم والعروق",
+  null,
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Image_of_a_wrist_with_blue_veins_visible.JPG/960px-Image_of_a_wrist_with_blue_veins_visible.JPG",
+  [
+   0.45,
+   0.5
+  ],
+  "مصدر الصورة المصغّرة: ARBAY، CC BY-SA 3.0. عُدّلت بالقص وإضافة النص العربي. https://commons.wikimedia.org/wiki/File:Image_of_a_wrist_with_blue_veins_visible.JPG",
+  "lower"
+ ],
+ "eikzL2RInVw": [
+  "لماذا عروقك زرقاء؟",
+  "",
+  "لون الدم والعروق",
+  null,
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Image_of_a_wrist_with_blue_veins_visible.JPG/960px-Image_of_a_wrist_with_blue_veins_visible.JPG",
+  [
+   0.5,
+   0.45
+  ],
+  "مصدر الصورة المصغّرة: ARBAY، CC BY-SA 3.0. عُدّلت بالقص وإضافة النص العربي. https://commons.wikimedia.org/wiki/File:Image_of_a_wrist_with_blue_veins_visible.JPG",
+  "lower"
  ]
 }

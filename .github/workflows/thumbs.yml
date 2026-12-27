@@ -41,7 +41,7 @@ jobs:
           from PIL import Image
           requested = [x.strip() for x in Path(".thumbs-request").read_text().splitlines()
                        if x.strip() and not x.startswith("#")]
-          shorts = {"cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4", "pBIoldC4A5s", "WtZ3qSAS6Tc"}
+          shorts = {"KHopiRCFl3c", "cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4", "pBIoldC4A5s", "WtZ3qSAS6Tc"}
           approved = Path("thumbs_approved")
           approved.mkdir(exist_ok=True)
           good = []

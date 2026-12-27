@@ -1018,7 +1018,8 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None, background_url=None, background_center=(0.5, 0.5)):
+               vertical=False, subject=None, background_url=None, background_center=(0.5, 0.5),
+               background_mode=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -1060,7 +1061,23 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                 time.sleep(30 * (attempt + 1))
             response.raise_for_status()
             source_image = Image.open(io.BytesIO(response.content)).convert("RGB")
-            img = ImageOps.fit(source_image, (W_, H_), centering=background_center)
+            if background_mode == "lower":  # العنصر أسفل العنوان فلا يغطيه النص
+                part_h = int(H_ * 0.66)
+                part = ImageOps.fit(source_image, (W_, part_h), centering=background_center)
+                img = Image.new("RGB", (W_, H_), source_image.getpixel((source_image.width // 2, 2)))
+                mask = Image.linear_gradient("L").resize((W_, 200))
+                full = Image.new("L", (W_, part_h), 255)
+                full.paste(mask, (0, 0))
+                img.paste(part, (0, H_ - part_h), full)
+            elif background_mode == "white_disk":  # قرص الشمس بالضوء الأبيض، كاملًا على خلفية سوداء
+                size = int(H_ * 0.72)
+                disk = ImageOps.grayscale(source_image)
+                disk = disk.point(lambda v: 0 if v < 30 else min(255, int(v * 1.6))).convert("RGB")
+                disk.thumbnail((size, size))
+                img = Image.new("RGB", (W_, H_), (0, 0, 0))
+                img.paste(disk, ((W_ - disk.width) // 2, H_ - disk.height - 8))
+            else:
+                img = ImageOps.fit(source_image, (W_, H_), centering=background_center)
             img = ImageEnhance.Contrast(img).enhance(1.08)
             img = ImageEnhance.Color(img).enhance(1.12)
             print("verified source background OK:", background_url)

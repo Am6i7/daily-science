@@ -14,7 +14,7 @@ if sys.argv[1] == "render":
                 getattr(t, "id", "") == "SPACE" for t in getattr(n, "targets", [])):
             exec(ast.get_source_segment(src, n), g)
     out.mkdir(exist_ok=True)
-    shorts = {"cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4", "pBIoldC4A5s", "WtZ3qSAS6Tc"}
+    shorts = {"KHopiRCFl3c", "cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4", "pBIoldC4A5s", "WtZ3qSAS6Tc"}
     # نحفظ الصورة المختارة حتى تتشارك نسخ المقارنة الخلفية نفسها
     fetch, cache = g["pixabay_photo"], {}
 
@@ -40,12 +40,13 @@ if sys.argv[1] == "render":
         art_prompt = entry[3] if len(entry) > 3 else None
         background_url = entry[4] if len(entry) > 4 else None
         background_center = tuple(entry[5]) if len(entry) > 5 and isinstance(entry[5], list) and len(entry[5]) == 2 else (0.5, 0.5)
+        mode = entry[7] if len(entry) > 7 else None
         if only and vid not in only:
             continue
         try:  # فشل صورة واحدة لا يضيّع الباقي
             g["make_thumb"](text, out=str(out / f"{vid}.jpg"), art_prompt=art_prompt, photo_query=query,
                             vertical=vid in shorts, subject=subject,
-                            background_url=background_url, background_center=background_center)
+                            background_url=background_url, background_center=background_center, background_mode=mode)
             if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
                 g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
             print(time.strftime("%H:%M:%S"), "rendered", vid)
