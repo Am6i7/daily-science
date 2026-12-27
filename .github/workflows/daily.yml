@@ -21,6 +21,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
           pip install -r requirements.txt
+      - name: Check Python syntax
+        run: python -m py_compile main.py media_quality.py
       - run: python main.py
         env:
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
@@ -42,6 +44,7 @@ jobs:
           path: |
             final_*.mp4
             thumb*.jpg
+            quality_report.json
           retention-days: 7
           if-no-files-found: ignore
       - if: always()  # يحفظ الموضوع حتى لو فشلت خطوة بعد الرفع
