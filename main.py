@@ -941,10 +941,9 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     events, starts, videos, audios, t0 = [], [], [], [], 0.0
     sfx_times = []
     parts = [(raw, tighten(raw, timed, SHORT_PAUSE if short else PAUSE)) for raw, timed in narrate(scenes, D)]
-    if short:
-        factor = short_tempo(sum(dur(raw) for raw, _ in parts))
-        parts = [(raw, speed_up(raw, timed, factor)) for raw, timed in parts]
-        print(f"short voice tempo: x{factor:.2f}")
+    factor = short_tempo(sum(dur(raw) for raw, _ in parts)) if short else 1.10
+    parts = [(raw, speed_up(raw, timed, factor)) for raw, timed in parts]
+    print(f"voice tempo: x{factor:.2f}")
     for i, (sc, (raw, timed)) in enumerate(zip(scenes, parts)):
         if i == 0:
             sfx_times.append(0.35)
