@@ -1,8 +1,12 @@
 import json
+import shutil
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
-from media_qc import fit_frame_filter, validate_short_payload, validate_media_file
+from media_qc import fit_frame_filter, validate_short_payload, validate_media_file, validate_long_file
 
 
 def scenes(words=70, count=4):
@@ -115,3 +119,57 @@ class RenderedMediaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class LongFormDimensionTests(unittest.TestCase):
+    def validate_with_dimensions(self, width, height):
+        payload = {"format": {"duration": "125.0"},
+                   "streams": [{"codec_type": "video", "width": width, "height": height},
+                               {"codec_type": "audio", "sample_rate": "44100"}]}
+        def runner(args, **kwargs):
+            if args[0] == "ffprobe":
+                return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return validate_long_file("long.mp4", runner=runner)
+
+    def test_accepts_exact_landscape_long_dimensions(self):
+        self.assertEqual(self.validate_with_dimensions(1280, 720), 125.0)
+
+    def test_rejects_wrong_long_dimensions(self):
+        with self.assertRaisesRegex(ValueError, "must be 1280x720, got 1920x1080"):
+            self.validate_with_dimensions(1920, 1080)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                     "FFmpeg and ffprobe are required for render integration")
+class FFmpegFilterIntegrationTests(unittest.TestCase):
+    def test_real_landscape_source_renders_as_full_size_vertical_frame(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.mp4"
+            rendered = Path(directory) / "short.mp4"
+            generated = subprocess.run(
+                ["ffmpeg", "-y", "-f", "lavfi", "-i",
+                 "testsrc2=size=1920x1080:rate=15:duration=0.4",
+                 "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                 str(source)],
+                capture_output=True, text=True
+            )
+            self.assertEqual(generated.returncode, 0, generated.stderr[-2000:])
+
+            result = subprocess.run(
+                ["ffmpeg", "-y", "-i", str(source), "-vf",
+                 fit_frame_filter(1080, 1920, fps=15, enhance=False),
+                 "-frames:v", "6", "-an", "-c:v", "libx264",
+                 "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(rendered)],
+                capture_output=True, text=True
+            )
+            self.assertEqual(result.returncode, 0, result.stderr[-3000:])
+
+            probe = subprocess.run(
+                ["ffprobe", "-v", "error", "-select_streams", "v:0",
+                 "-show_entries", "stream=width,height", "-of", "json", str(rendered)],
+                capture_output=True, text=True
+            )
+            self.assertEqual(probe.returncode, 0, probe.stderr[-2000:])
+            dimensions = json.loads(probe.stdout)["streams"][0]
+            self.assertEqual((dimensions["width"], dimensions["height"]), (1080, 1920))
+
