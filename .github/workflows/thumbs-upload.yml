@@ -5,6 +5,9 @@ on:
     paths: ['thumbs_pending.txt']  # لرفع صورة عاجلة دون انتظار الموعد اليومي
   schedule:
     - cron: '41 3 * * *'  # مرة يوميًا حتى تفرغ قائمة الصور المنتظرة
+concurrency:
+  group: daily-video
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
