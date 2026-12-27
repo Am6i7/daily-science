@@ -628,7 +628,7 @@ def silent_gaps(path, limit=2.5):
     r = subprocess.run(["ffmpeg", "-i", str(path), "-af", f"silencedetect=noise=-40dB:d={limit}",
                         "-f", "null", "-"], capture_output=True, text=True, errors="replace")
     if r.returncode != 0:
-        raise RuntimeError(f"ffmpeg silence detection failed for {Path(path).name}")
+        raise RuntimeError(f"ffmpeg silence detection failed for {pathlib.Path(path).name}")
     return re.findall(r"silence_duration: ([\d.]+)", r.stderr)
 
 
