@@ -34,7 +34,9 @@ jobs:
           YTREFRESH: ${{ secrets.YTREFRESH }}
           PRIVACY: ${{ vars.PRIVACY }}
           GEMINIVOICE: ${{ vars.GEMINIVOICE }}
-          VOICEENGINE: ${{ vars.VOICEENGINE }}
+          VOICEENGINE: ${{ vars.VOICEENGINE || 'google' }}
+          GOOGLE_TTS_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_TTS_SERVICE_ACCOUNT }}
+          GOOGLE_TTS_VOICE: ${{ vars.GOOGLE_TTS_VOICE || 'ar-XA-Chirp3-HD-Orus' }}
       - if: always()  # نسخة للمراجعة، تُحذف تلقائيًا بعد أسبوع
         uses: actions/upload-artifact@v4
         with:

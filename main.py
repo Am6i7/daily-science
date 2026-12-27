@@ -3,6 +3,9 @@ from datetime import datetime, timedelta, timezone
 import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib
 from google import genai
 import edge_tts
+from voice_engine import synthesize_google_msa
+from media_qc import ass_style_line, fit_frame_filter, validate_media_file, validate_long_file, validate_long_payload
+from publishing import publish_pair
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
@@ -62,15 +65,20 @@ def channel_lessons():
             continue
         title = v["snippet"]["title"]
         kind = "الـShorts" if "#Shorts" in title else "الفيديوهات الطويلة"
-        groups[kind].append((int(v.get("statistics", {}).get("viewCount", 0)), title.replace("#Shorts", "").strip()))
+        views = int(v.get("statistics", {}).get("viewCount", 0))
+        # معدل المشاهدات اليومي يخفف انحياز الفيديوهات القديمة التي تراكمت لها مشاهدات أكثر.
+        views_per_day = views / max(age, 1.0)
+        groups[kind].append((views_per_day, views, title.replace("#Shorts", "").strip()))
     lines = []
     for kind, rows in groups.items():
         if len(rows) < 4:  # عينة أصغر من هذا لا تدل على شيء
             continue
-        rows.sort(reverse=True)
+        rows.sort(key=lambda item: item[0], reverse=True)
         k = min(3, len(rows) // 2)
-        lines.append(f"{kind} الأكثر مشاهدة: " + " | ".join(f"{t} ({n})" for n, t in rows[:k]))
-        lines.append(f"{kind} الأقل مشاهدة: " + " | ".join(f"{t} ({n})" for n, t in rows[-k:]))
+        lines.append(f"{kind} الأعلى في معدل المشاهدة اليومي: " + " | ".join(
+            f"{t} ({views} مشاهدة؛ نحو {rate:.1f}/يوم)" for rate, views, t in rows[:k]))
+        lines.append(f"{kind} الأقل في معدل المشاهدة اليومي: " + " | ".join(
+            f"{t} ({views} مشاهدة؛ نحو {rate:.1f}/يوم)" for rate, views, t in rows[-k:]))
     if not lines:
         print("channel stats: not enough videos yet")
         return ""
@@ -131,15 +139,8 @@ def candidate_models():
 
 
 def check(x):
-    """يرفض الرد الناقص قبل أن يتعطل البرنامج في منتصف الفيديو."""
-    for k in ("title", "description", "topic", "scenes"):
-        if not x.get(k):
-            raise ValueError(f"missing field: {k}")
-    for sc in x["scenes"]:
-        if not sc.get("narration", "").strip() or not sc.get("visual_query_en"):
-            raise ValueError("incomplete scene")
+    validate_long_payload(x)
     return x
-
 
 def duplicate_of(x, model):
     """يعيد الموضوع السابق إن كانت فكرة الفيديو مكررة ولو بصياغة مختلفة، وإلا None."""
@@ -402,21 +403,22 @@ def frames_of(seg, vertical):
         f = seg.with_name(f"{seg.stem}_{w}_{k}.jpg")
         try:
             sh(["ffmpeg", "-y", "-ss", str(t), "-i", str(seg), "-frames:v", "1",
-                "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}", str(f)])
+                "-vf", fit_frame_filter(w, h, FPS, enhance=False), str(f)])
             pics.append(f.read_bytes())
         except Exception:
             pass
     return pics
 
 
-photos = {True: [], False: []}  # مقاطع الصور المصنوعة لكل اتجاه
+photos = {True: {}, False: {}}  # صور منفصلة لكل موضوع ولكل اتجاه
 used_photos = {True: set(), False: set()}
 MAX_PHOTOS = 8
 
 
 def photo_segment(subject, vertical):
-    """صورة حقيقية للموضوع بدل لقطة لا علاقة لها، وصورة جديدة كل مرة. الحركة تضاف عند التركيب."""
-    made = photos[vertical]
+    """لا يعيد استخدام صورة من موضوع مختلف إذا تعذر العثور على صورة جديدة."""
+    key = re.sub(r"[^a-z0-9]+", "_", str(subject).lower()).strip("_")[:36] or "subject"
+    made = photos[vertical].setdefault(key, [])
     photo = None
     if len(made) < MAX_PHOTOS:
         try:
@@ -425,12 +427,13 @@ def photo_segment(subject, vertical):
             print("photo fallback failed:", str(e)[:100])
     if photo is None:
         return random.choice(made) if made else None
-    seg = W / f"photo_{int(vertical)}_{len(made)}.mp4"
-    if photo:
-        photo.save(W / "photo.jpg", quality=95)
-        sh(["ffmpeg", "-y", "-loop", "1", "-i", str(W / "photo.jpg"), "-t", "6", "-r", str(FPS),
-            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
-            "-c:v", "libx264", "-preset", "ultrafast", str(seg)])
+    index = len(made)
+    source = W / f"photo_{int(vertical)}_{key}_{index}.jpg"
+    seg = W / f"photo_{int(vertical)}_{key}_{index}.mp4"
+    photo.save(source, quality=95)
+    sh(["ffmpeg", "-y", "-loop", "1", "-i", str(source), "-t", "6", "-r", str(FPS),
+        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
+        "-c:v", "libx264", "-preset", "ultrafast", str(seg)])
     made.append(seg)
     return seg
 
@@ -504,12 +507,8 @@ def pixabay(q, outs, vertical=False, say=""):
         added += 1
     if added:
         print(f"clips: added {added} photos of", subject)
-    if not segs:  # آخر حل حتى لا يضيع فيديو اليوم
-        pool = best([(subject, "all"), (q, "all"), ("science", "all")], need, set())
-        segs = [seg for h in pool if (seg := cut(h))]
-        print("clips: nothing verified, using search results for", subject)
     if not segs:
-        raise RuntimeError("no clip found")
+        raise RuntimeError("no verified clip or subject-matched photo fallback is available")
 
     for i, out in enumerate(outs):
         shutil.copy(segs[i % len(segs)], out)
@@ -613,25 +612,31 @@ def to_wav(src, out):
     return dur(out)
 
 
-def silent_gaps(path, limit=1.5):
+def silent_gaps(path, limit=2.5):
     """مدد الفراغات الصامتة الأطول من limit ثانية داخل التسجيل."""
     r = subprocess.run(["ffmpeg", "-i", str(path), "-af", f"silencedetect=noise=-40dB:d={limit}",
                         "-f", "null", "-"], capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"ffmpeg silence detection failed for {pathlib.Path(path).name}")
     return re.findall(r"silence_duration: ([\d.]+)", r.stderr)
 
 
 gemini_voice = os.environ.get("VOICEENGINE") != "edge"
 
 
-def whole_narration(scenes, D, model):
-    """طلب صوت واحد للفيديو كله (يوفر الحصة المجانية)، ثم تقسيمه على المشاهد."""
-    text = "\n\n".join(sc["narration"] for sc in scenes)
-    raw, full = D / "gemini.wav", D / "gemini44.wav"
-    gemini_tts(text, raw, model)
+def whole_narration(scenes, D, provider="gemini", model=None):
+    """يولّد التعليق كاملاً بمحرك واحد، ثم يقسمه على المشاهد لضبط الاستمرارية."""
+    # المسافة الواحدة تحافظ على تدفق السرد ولا تفرض فواصل فقرات طويلة بين المشاهد.
+    text = " ".join(sc["narration"].strip() for sc in scenes)
+    raw, full = D / f"{provider}.wav", D / f"{provider}44.wav"
+    if provider == "google":
+        synthesize_google_msa(text, raw)
+    else:
+        gemini_tts(text, raw, model)
     length = to_wav(raw, full)
-    gaps = silent_gaps(full)
-    if gaps:  # فراغ صامت وسط التسجيل: نطلب صوتًا جديدًا
-        raise ValueError(f"silent gap in audio: {', '.join(gaps)}s")
+    gaps = silent_gaps(full, limit=2.5)
+    if gaps:  # نرفض الصمت غير الطبيعي الطويل داخل التسجيل، لا الوقفات القصيرة الطبيعية.
+        raise ValueError(f"long silent gap in audio: {', '.join(gaps)}s")
     total = len(text.split())
     if not 0.15 < length / total < 1.5:  # تسجيل مبتور أو فيه كلام زائد
         raise ValueError(f"suspicious audio length {length:.1f}s")
@@ -659,20 +664,31 @@ def whole_narration(scenes, D, model):
 
 
 def narrate(scenes, D):
-    """صوت واحد للفيديو كله: لا نخلط بين محركين داخل الفيديو نفسه."""
-    global gemini_voice
-    for model in TTS_MODELS if gemini_voice else []:
+    """Priority: Google Chirp 3 HD Modern Standard Arabic, then Gemini, then Edge."""
+    engine = (os.environ.get("VOICEENGINE") or "google").strip().lower()
+    if engine in ("auto", "google", "google_msa"):
         for attempt in (1, 2):
             try:
-                out = whole_narration(scenes, D, model)
-                print("voice:", model, f"(attempt {attempt}/2)")
+                out = whole_narration(scenes, D, provider="google")
+                print("voice: Google Cloud Chirp 3 HD", os.environ.get("GOOGLE_TTS_VOICE") or "ar-XA-Chirp3-HD-Orus",
+                      "(Modern Standard Arabic)")
                 return out
             except Exception as e:
-                print("voice failed", model, f"attempt {attempt}/2:", str(e)[:150])
-                if not isinstance(e, ValueError):  # خطأ الخدمة أعاد gemini_tts محاولته أصلًا
-                    break
-    gemini_voice = False
-
+                print("Google MSA voice failed", f"attempt {attempt}/2:", str(e)[:180])
+                if attempt == 1 and isinstance(e, ValueError):
+                    continue
+                break
+    if engine != "edge":
+        for model in TTS_MODELS:
+            for attempt in (1, 2):
+                try:
+                    out = whole_narration(scenes, D, provider="gemini", model=model)
+                    print("voice: Gemini fallback", model, f"(attempt {attempt}/2)")
+                    return out
+                except Exception as e:
+                    print("Gemini voice failed", model, f"attempt {attempt}/2:", str(e)[:150])
+                    if not isinstance(e, ValueError):
+                        break
     out = []
     for i, sc in enumerate(scenes):
         a, wav = D / f"a{i}.mp3", D / f"v{i}.wav"
@@ -680,7 +696,7 @@ def narrate(scenes, D):
         length = to_wav(a, wav)
         words = sc["narration"].split()
         out.append((wav, timed or fill(words, [None] * len(words), length)))
-    print("voice: edge-tts")
+    print("voice: Edge TTS fallback")
     return out
 
 
@@ -697,12 +713,11 @@ def ass_file(path, events, w, h, style):
     size, outline, margin = style
     fmt = ("Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,"
            "BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding")
-    base = "Noto Naskh Arabic,{},{},&H00000000,&H80000000,-1,1,{},2,{},60,60,{},-1"
     head = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0", "",
         "[V4+ Styles]", fmt,
-        "Style: Sub," + base.format(size, "&H00FFFFFF", outline, 2, margin),
-        "Style: Hook," + base.format(int(size * 1.35), "&H0000DDFF", outline + 2, 8, 260), "",
+        "Style: " + ass_style_line("Sub", size, "&H00FFFFFF", outline, 2, 2, margin),
+        "Style: " + ass_style_line("Hook", int(size * 1.35), "&H0000DDFF", outline + 2, 8, 8, 260), "",
         "[Events]", "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
     ]
     body = [f"Dialogue: 0,{ts(a)},{ts(b)},{st},,0,0,0,,{text}" for a, b, st, text in events]
@@ -731,11 +746,14 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     D = W / tag
     D.mkdir(exist_ok=True)
     events, starts, videos, audios, t0 = [], [], [], [], 0.0
-    for i, (sc, (raw, timed)) in enumerate(zip(scenes, narrate(scenes, D))):
+    voice_segments = narrate(scenes, D)
+    if len(voice_segments) != len(scenes):
+        raise RuntimeError(f"voice segment count mismatch: {len(voice_segments)} for {len(scenes)} scenes")
+    for i, (sc, (raw, timed)) in enumerate(zip(scenes, voice_segments)):
         aw = D / f"p{i}.wav"
         voice = dur(raw)
         # شاشة النهاية 6 ثوانٍ على الأقل، لتتسع لزر الاشتراك الذي يضاف من يوتيوب
-        frames = int(max(voice + 0.35, 6 if sc.get("outro") else 0) * FPS) + 1
+        frames = int(max(voice + 0.18, 6 if sc.get("outro") else 0) * FPS) + 1
         L = frames / FPS
         # صمت قصير في نهاية المشهد، بطول يطابق إطارات الصورة تمامًا
         sh(["ffmpeg", "-y", "-i", str(raw), "-af", "apad", "-t", f"{L:.5f}", str(aw)])
@@ -747,12 +765,9 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         for j, c in enumerate(clips):
             o = D / f"s{i}_{j}.mp4"
             count = frames * (j + 1) // n - frames * j // n
-            # تقريب أو إبعاد بطيء بالتناوب، مع تحسين خفيف للألوان
-            zoom = f"(1+0.08*{'n' if j % 2 == 0 else f'max(0,{count}-n)'}/{count})"
+            # احفظ إطار المشهد كاملاً؛ الخلفية المموهة تملأ المساحة الزائدة دون قصّ المشهد الأساسي.
             sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-an",
-                "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
-                       f"fps={FPS},scale=w='2*trunc({w}*{zoom}/2)':h='2*trunc({h}*{zoom}/2)':eval=frame,"
-                       f"crop={w}:{h},eq=contrast=1.05:saturation=1.12,format=yuv420p",
+                "-vf", fit_frame_filter(w, h, FPS),
                 "-frames:v", str(count), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(o)])
             videos.append(f"file '{o.name}'")
 
@@ -767,7 +782,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     (D / "videos.txt").write_text("\n".join(videos))
     (D / "audios.txt").write_text("\n".join(audios))
     sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "videos.txt"), "-c", "copy", str(D / "full.mp4")])
-    sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "audios.txt"), "-c", "copy", str(D / "voice.wav")])
+    sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "audios.txt"),
+        "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "1", str(D / "voice.wav")])
     ass_file(D / "subs.ass", events, w, h, style)
 
     final = f"final_{tag}.mp4"
@@ -778,12 +794,12 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         audio = f"[2:a]volume=0.07[m];[1:a][m]amix=inputs=2:duration=first:normalize=0,{loud}[a]"
     else:
         audio = f"[1:a]{loud}[a]"
-    video = f"[0:v]ass={D}/subs.ass[v]"
-    if h > w:  # شريط تقدم أعلى الـShort
-        video = (f"color=c=0xFFDD00:s={w}x14:r={FPS}[bar];[0:v]ass={D}/subs.ass[s];"
-                 f"[s][bar]overlay=x='-W+W*t/{t0:.3f}':y=0:shortest=1[v]")
+    # لا نضيف شريط تقدم أعلى الفيديو؛ نُبقي الصورة والترجمة فقط.
+    # المقاطع أصبحت مسبقاً بالمقاس الصحيح وبكامل المشهد؛ لا نعيد قصّها هنا.
+    video = f"[0:v]setsar=1,ass={D}/subs.ass[v]"
     cmd += ["-filter_complex", f"{video};{audio}", "-map", "[v]", "-map", "[a]",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "192k",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+            "-r", str(FPS), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
             "-ar", "44100", "-movflags", "+faststart", final]
     sh(cmd)
     return final, starts, t0
@@ -802,6 +818,10 @@ def chapters(scenes, starts, total):
 
 
 def ai_art(prompt, vertical=False):
+    # Quota exhaustion is a process-wide circuit breaker; thumbnails fall back to verified photos/video frames.
+    if getattr(ai_art, "_quota_exhausted", False):
+        print("image generation quota unavailable; using photo fallback")
+        return None
     import io
     from PIL import Image
     from google.genai import types
@@ -834,7 +854,13 @@ def ai_art(prompt, vertical=False):
                     print("art OK with", n)
                     return Image.open(io.BytesIO(p.inline_data.data)).convert("RGB")
         except Exception as e:
-            print("art failed", n, str(e)[:150])
+            message = str(e)
+            print("art failed", n, message[:150])
+            lowered = message.lower()
+            if any(marker in lowered for marker in ("429", "resource_exhausted", "quota", "rate limit")):
+                ai_art._quota_exhausted = True
+                print("image quota exhausted; switching to photo fallback for this run")
+                break
     return None
 
 
@@ -908,7 +934,7 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None):
+               vertical=False, subject=None, video_path=None, allow_video_frame_fallback=True):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -957,12 +983,17 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             except Exception as e:
                 print("photo error:", e)
     if img is None:
-        total = dur(LONG / "full.mp4")
+        if not allow_video_frame_fallback:
+            raise RuntimeError("no suitable thumbnail image found; video-frame fallback is disabled")
+        source_video = pathlib.Path(video_path) if video_path else LONG / "full.mp4"
+        if not source_video.is_file():
+            raise RuntimeError("no suitable thumbnail image found and no rendered video is available")
+        total = dur(source_video)
         best, best_score = None, -1
         for k in range(8):
             fr = W / f"fr{k}.jpg"
             try:
-                sh(["ffmpeg", "-y", "-ss", f"{total * (k + 0.5) / 8:.2f}", "-i", str(LONG / "full.mp4"),
+                sh(["ffmpeg", "-y", "-ss", f"{total * (k + 0.5) / 8:.2f}", "-i", str(source_video),
                     "-frames:v", "1", str(fr)])
                 im = Image.open(fr).convert("RGB").resize((320, 180))
                 sat = ImageStat.Stat(im.convert("HSV")).mean[1]
@@ -972,7 +1003,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             except Exception:
                 pass
         if best is None:
-            sh(["ffmpeg", "-y", "-ss", "2", "-i", str(LONG / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
+            sh(["ffmpeg", "-y", "-ss", "2", "-i", str(source_video), "-frames:v", "1", str(W / "frame.jpg")])
             best = W / "frame.jpg"
         img = ImageOps.fit(Image.open(best).convert("RGB"), (W_, H_))
         img = ImageEnhance.Color(img).enhance(1.5)
@@ -1036,10 +1067,12 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                 dr.text(pos, t, font=font, fill=col, stroke_width=bold, stroke_fill=col, **rtl)
                 x -= wd + width(" ", font)
 
-    for quality in (92, 85, 75, 65):
-        img.save(out, "JPEG", quality=quality)
+    for quality in (92, 85, 75, 65, 55, 45, 35):
+        img.save(out, "JPEG", quality=quality, optimize=True)
         if os.path.getsize(out) < 2_000_000:
             break
+    if os.path.getsize(out) >= 2_000_000:
+        raise RuntimeError("thumbnail remains over the 2 MB upload limit after compression")
     return out
 
 
@@ -1084,18 +1117,21 @@ def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
     return loc
 
 
-PUBLISH_UTC = (14, 53)  # 5:53 مساءً بتوقيت اليمن والسعودية
+PUBLISH_UTC = (14, 53)  # موعد النشر الحالي: 17:53 بتوقيت اليمن
 
 
 def publish_status():
-    """يُرفع الفيديو مجدولًا لوقت ذروة المشاهدة. إن فات الوقت (تشغيل يدوي مثلًا) يُنشر فورًا."""
+    """يحدد موعداً آمناً بعد رفع الملفين، مع إبقائهما خاصين حتى ينجح جدولهما معاً."""
     privacy = os.environ.get("PRIVACY") or "public"
     status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
-    now = datetime.now(timezone.utc)
-    at = now.replace(hour=PUBLISH_UTC[0], minute=PUBLISH_UTC[1], second=0, microsecond=0)
-    if privacy == "public" and at - now > timedelta(minutes=30):
+    if privacy == "public":
+        now = datetime.now(timezone.utc)
+        at = now.replace(hour=PUBLISH_UTC[0], minute=PUBLISH_UTC[1], second=0, microsecond=0)
+        # YouTube scheduled publishing needs a future time; if today's slot is too close/past, use tomorrow.
+        if at - now <= timedelta(minutes=30):
+            at += timedelta(days=1)
         status.update(privacyStatus="private", publishAt=at.strftime("%Y-%m-%dT%H:%M:%SZ"))
-        print("scheduled for", status["publishAt"])
+        print("pair scheduled for", status["publishAt"])
     return status
 
 
@@ -1110,7 +1146,8 @@ def upload(yt, path, title, description, tags, loc=None):
                 "defaultLanguage": "ar",
                 "defaultAudioLanguage": "ar",
             },
-            "status": publish_status(),
+            # Upload both assets as private first. They are scheduled only after BOTH uploads succeed.
+            "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False},
         }
         part = "snippet,status"
         if with_loc:
@@ -1132,6 +1169,7 @@ def upload(yt, path, title, description, tags, loc=None):
 
 
 yt = None
+yt_edit = None
 if not DRY_RUN:
     creds = Credentials(None, refresh_token=os.environ["YTREFRESH"],
                         client_id=os.environ["YTCLIENTID"],
@@ -1139,17 +1177,25 @@ if not DRY_RUN:
                         token_uri="https://oauth2.googleapis.com/token")
     yt = build("youtube", "v3", credentials=creds)
 
+    # videos.update requires an edit-capable OAuth scope; use the dedicated edit refresh token.
+    edit_refresh = os.environ.get("YTREFRESH_EDIT")
+    if edit_refresh:
+        edit_creds = Credentials(
+            None, refresh_token=edit_refresh,
+            client_id=os.environ.get("YTCLIENTID_EDIT") or os.environ["YTCLIENTID"],
+            client_secret=os.environ.get("YTCLIENTSECRET_EDIT") or os.environ["YTCLIENTSECRET"],
+            token_uri="https://oauth2.googleapis.com/token")
+        yt_edit = build("youtube", "v3", credentials=edit_creds)
+    else:
+        yt_edit = yt
+
 # نهاية الفيديو الطويل: دعوة للاشتراك بصوت المعلّق نفسه (لا تضاف للـShort حتى يبقى حلقة متصلة)
 outro = {"narration": "اشْتَرِكُوا فِي الْقَنَاةِ، وَفَعِّلُوا الْجَرَسَ، لِيَصِلَكُمْ كُلُّ جَدِيدٍ.",
          "visual_query_en": d.get("subject_en") or d.get("thumb_query_en") or d["scenes"][-1]["visual_query_en"],
          "outro": True}
-long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
-desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
-        + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
-desc_en = None
-if d.get("description_en"):
-    desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
-               + "\n\nVideo clips: " + CREDITS)
+long_path = None
+starts, total = [], 0.0
+desc, desc_en = "", None
 
 
 def queue_thumb(vid, path):
@@ -1171,22 +1217,54 @@ def thumbnail():
 
 
 def short_thumbnail(sd):
-    queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in sd["scenes"][:3]]
-    return make_thumb(sd.get("hook_text") or d.get("thumb_text") or d["title"], out="thumb_short.jpg",
-                      accent=d.get("thumb_accent"), photo_query=queries, vertical=True, subject=d["topic"])
+    queries = [sd.get("thumb_query_en") or d.get("thumb_query_en")] + [
+        sc["visual_query_en"] for sc in sd["scenes"][:3]
+    ]
+    return make_thumb(
+        sd.get("thumb_text") or sd.get("hook_text") or d.get("thumb_text") or d["title"],
+        out="thumb_short.jpg", accent=sd.get("thumb_accent") or d.get("thumb_accent"),
+        photo_query=queries, vertical=True, subject=d["topic"],
+        video_path=W / "short" / "full.mp4",
+    )
+
+
+SHORT_MAX_SECONDS = 65.0
 
 
 def short_video(sd):
-    return build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3, cut=2.8, hook=sd.get("hook_text"))[0]
+    path = build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3,
+                       cut=2.8, hook=sd.get("hook_text"))[0]
+    seconds = validate_media_file(path, expected_width=1080, expected_height=1920)
+    if seconds > SHORT_MAX_SECONDS:
+        raise ValueError(
+            f"Short duration {seconds:.1f}s exceeds the {SHORT_MAX_SECONDS:.0f}s channel quality limit"
+        )
+    print(f"Short preflight passed: {seconds:.1f}s, 1080x1920, {pathlib.Path(path).stat().st_size / (1024 * 1024):.2f} MiB")
+    return path
 
 
 sd = d.get("short")
+if not sd or not sd.get("scenes"):
+    raise RuntimeError("Daily Short missing; no video will be uploaded")
+validate_short_payload(sd)
+# Build and validate BOTH outputs before the first YouTube upload.
+short_path = short_video(sd)
+long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
+long_seconds = validate_long_file(long_path)
+print(f"Long video preflight passed: {long_seconds:.1f}s, 1280x720, {pathlib.Path(long_path).stat().st_size / (1024 * 1024):.2f} MiB")
+desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
+        + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
+desc_en = None
+if d.get("description_en"):
+    desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
+               + "\n\nVideo clips: " + CREDITS)
+
 if DRY_RUN:
     pathlib.Path("metadata.json").write_text(
         json.dumps({**d, "final_description": desc}, ensure_ascii=False, indent=1), encoding="utf-8")
     print("thumbnail:", thumbnail())
-    if sd and sd.get("scenes"):
-        print("short:", short_video(sd))
+    print("short thumbnail:", short_thumbnail(sd))
+    print("short:", short_path)
     print("DRY RUN: nothing was uploaded")
     raise SystemExit(0)
 
@@ -1196,22 +1274,19 @@ long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d[
                       "pt": "\n\n" + sources + "\n\nVídeos: " + CREDITS})
 resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
               loc=long_loc)
-print("long video uploaded:", resp["id"])
-hist.append(d["topic"])
-json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+print("long video uploaded privately:", resp["id"])
 cover = None
 try:
     cover = thumbnail()
-    yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
+    yt_edit.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
     print("thumbnail OK")
 except Exception as e:
     print("thumbnail failed:", e)
     if cover:
         queue_thumb(resp["id"], cover)
 
-if sd and sd.get("scenes"):
+if short_path:
     try:
-        short_path = short_video(sd)
         s_title = (sd.get("title") or d["title"]).replace("#Shorts", "").strip()[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: " + CREDITS)
@@ -1226,18 +1301,31 @@ if sd and sd.get("scenes"):
                           {"es": "\n\nVideo completo" + link + "Videos: " + CREDITS,
                            "pt": "\n\nVídeo completo" + link + "Vídeos: " + CREDITS}, " #Shorts")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
-        print("short uploaded:", sr["id"])
+        print("short video uploaded privately:", sr["id"])
+
+        def update_video_status(video_id, status):
+            return yt_edit.videos().update(
+                part="status", body={"id": video_id, "status": status}
+            ).execute()
+
+        # Publish as a pair. If either status update fails, publish_pair attempts to keep both private.
+        target_status = publish_status()
+        publish_pair(update_video_status, resp["id"], sr["id"], target_status)
+        hist.append(d["topic"])
+        json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print("both videos released/scheduled successfully")
         cover = None
         try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
             cover = short_thumbnail(sd)
             time.sleep(180)
-            yt.thumbnails().set(videoId=sr["id"], media_body=MediaFileUpload(cover)).execute()
+            yt_edit.thumbnails().set(videoId=sr["id"], media_body=MediaFileUpload(cover)).execute()
             print("short thumbnail OK")
         except Exception as e:
             print("short thumbnail failed:", e)
             if cover:
                 queue_thumb(sr["id"], cover)
     except Exception as e:
-        print("short failed:", e)
+        print("short upload or pair scheduling failed; verify both video privacy states in YouTube Studio before retrying:", e)
+        raise
 else:
-    print("no short in model output")
+    raise RuntimeError("Daily Short was not built; nothing was uploaded")

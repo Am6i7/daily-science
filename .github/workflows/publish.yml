@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".publish-request"]  # تعديل هذا الملف ينشر آخر تجربة
+    paths: [".publish-request"]  # هذا الملف يحدد رقم معاينة تمت مراجعتها صراحةً
 concurrency:
   group: daily-video
   cancel-in-progress: false
@@ -19,20 +19,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install google-api-python-client google-auth
-      - name: download latest preview
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install google-api-python-client google-auth
+      - name: download the explicitly approved preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=preview" \
-            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .workflow_run.id // empty')
-          if [ -z "$run_id" ]; then echo "لا يوجد preview صالح، شغّل التجربة أولًا"; exit 1; fi
+          run_id=$(grep -oE '[0-9]{5,}' .publish-request | head -n 1 || true)
+          if [ -z "$run_id" ]; then
+            echo "حدّث .publish-request إلى: preview from run <workflow-run-id>"
+            exit 1
+          fi
+          run_info=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+          head_branch=$(printf '%s' "$run_info" | jq -r '.head_branch')
+          head_repo=$(printf '%s' "$run_info" | jq -r '.head_repository.full_name')
+          workflow_path=$(printf '%s' "$run_info" | jq -r '.path')
+          run_status=$(printf '%s' "$run_info" | jq -r '.status')
+          run_conclusion=$(printf '%s' "$run_info" | jq -r '.conclusion')
+          if [ "$head_branch" != "main" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ] \
+             || [ "$workflow_path" != ".github/workflows/preview.yml" ] \
+             || [ "$run_status" != "completed" ] || [ "$run_conclusion" != "success" ]; then
+            echo "الـrun المحدد ليس معاينة ناجحة من main داخل هذا المستودع؛ لن يتم النشر."
+            exit 1
+          fi
           gh run download "$run_id" -n preview -D preview
       - run: python publish.py
         env:
           YTCLIENTID: ${{ secrets.YTCLIENTID }}
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
           YTREFRESH: ${{ secrets.YTREFRESH }}
+          YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH_EDIT: ${{ secrets.YTREFRESH_EDIT }}
           PRIVACY: ${{ vars.PRIVACY }}
       - if: always()
         run: |

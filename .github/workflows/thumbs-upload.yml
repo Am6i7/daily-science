@@ -5,6 +5,9 @@ on:
     paths: ['thumbs_pending.txt']  # لرفع صورة عاجلة دون انتظار الموعد اليومي
   schedule:
     - cron: '41 3 * * *'  # مرة يوميًا حتى تفرغ قائمة الصور المنتظرة
+concurrency:
+  group: daily-video
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -16,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install google-api-python-client google-auth
+      - run: pip install google-api-python-client google-auth pillow
       - run: python -u thumbs.py upload
         env:
           YTCLIENTID: ${{ secrets.YTCLIENTID_EDIT }}

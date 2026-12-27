@@ -6,21 +6,29 @@ out = pathlib.Path("thumbs")
 
 if sys.argv[1] == "render":
     import requests
-    g = {"re": re, "requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess, "ai_art": None}
+    g = {
+        "re": re, "requests": requests, "json": json, "random": random, "os": os,
+        "subprocess": subprocess, "pathlib": pathlib, "time": time,
+    }
     src = open("main.py", encoding="utf-8").read()
-    for n in ast.parse(src).body:  # نستعير دالتي الصورة من main.py دون تشغيله
-        if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo", "nasa_photos", "ai_art") or any(
-                getattr(t, "id", "") == "SPACE" for t in getattr(n, "targets", [])):
-            exec(ast.get_source_segment(src, n), g)
+    wanted = {"make_thumb", "pixabay_photo", "best_photo", "nasa_photos", "ai_art"}
+    for n in ast.parse(src).body:  # نستعير دوال الصور فقط دون تنفيذ imports الإنتاجية
+        is_image_function = isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in wanted
+        is_space_constant = isinstance(n, ast.Assign) and any(
+            getattr(target, "id", "") == "SPACE" for target in n.targets
+        )
+        if is_image_function or is_space_constant:
+            exec(compile(ast.Module(body=[n], type_ignores=[]), "main.py", "exec"), g)
     out.mkdir(exist_ok=True)
     shorts = {"cvI6Qc1MhNs", "ImwigIbUyWI", "RrxDjUuftPg", "oCO0ffSrNzc", "tw45PTf62q4", "pBIoldC4A5s", "WtZ3qSAS6Tc"}
     # نحفظ الصورة المختارة حتى تتشارك نسخ المقارنة الخلفية نفسها
     fetch, cache = g["pixabay_photo"], {}
 
     def cached(q, vertical=False, subject=None):
-        if (q, vertical) not in cache:
-            cache[(q, vertical)] = fetch(q, vertical=vertical, subject=subject)
-        return cache[(q, vertical)]
+        key = (q, vertical, subject or "")
+        if key not in cache:
+            cache[key] = fetch(q, vertical=vertical, subject=subject)
+        return cache[key]
 
     g["pixabay_photo"] = cached
     # Gemini يختار أنسب صورة، كما في main.py
@@ -41,9 +49,10 @@ if sys.argv[1] == "render":
             continue
         try:  # فشل صورة واحدة لا يضيّع الباقي
             g["make_thumb"](text, out=str(out / f"{vid}.jpg"), art_prompt=art_prompt, photo_query=query,
-                            vertical=vid in shorts, subject=subject)
+                            vertical=vid in shorts, subject=subject, allow_video_frame_fallback=False)
             if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
-                g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
+                g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject,
+                                allow_video_frame_fallback=False)
             print(time.strftime("%H:%M:%S"), "rendered", vid)
             publish()
         except Exception as e:
@@ -73,13 +82,25 @@ else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في
     left, failed = list(ids), 0
     for vid in ids[:limit]:  # نترك متسعًا لصور الفيديو اليومي
         try:
-            yt.thumbnails().set(videoId=vid,
-                                media_body=MediaFileUpload(f"thumbs_approved/{vid}.jpg")).execute()
+            thumb_path = pathlib.Path(f"thumbs_approved/{vid}.jpg")
+            if not thumb_path.is_file():
+                raise FileNotFoundError(f"approved thumbnail is missing: {thumb_path.name}")
+            if thumb_path.stat().st_size >= 2_000_000:
+                raise ValueError(f"thumbnail exceeds 2 MB: {thumb_path.name}")
+            from PIL import Image
+            with Image.open(thumb_path) as picture:
+                if picture.format != "JPEG" or picture.size not in {(1280, 720), (1080, 1920)}:
+                    raise ValueError(f"unsupported thumbnail format or dimensions: {picture.format} {picture.size}")
+            yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(thumb_path))).execute()
         except HttpError as e:
             print("failed", vid, str(e)[:300])
             if e.resp.status == 429:  # بلغنا الحد: الباقي غدًا
                 break
             failed += 1
+            continue
+        except Exception as e:
+            failed += 1
+            print("failed", vid, type(e).__name__, str(e)[:180])
             continue
         left.remove(vid)
         print("uploaded", vid)
