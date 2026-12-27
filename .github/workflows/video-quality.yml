@@ -6,6 +6,12 @@ on:
       - 'voice_engine.py'
       - 'media_qc.py'
       - 'publishing.py'
+      - 'publish.py'
+      - 'thumbs.py'
+      - 'requirements.txt'
+      - '.github/workflows/publish.yml'
+      - '.github/workflows/thumbs.yml'
+      - '.github/workflows/thumbs-upload.yml'
       - 'tests/**'
       - '.github/workflows/video-quality.yml'
   pull_request:
@@ -14,6 +20,12 @@ on:
       - 'voice_engine.py'
       - 'media_qc.py'
       - 'publishing.py'
+      - 'publish.py'
+      - 'thumbs.py'
+      - 'requirements.txt'
+      - '.github/workflows/publish.yml'
+      - '.github/workflows/thumbs.yml'
+      - '.github/workflows/thumbs-upload.yml'
       - 'tests/**'
       - '.github/workflows/video-quality.yml'
   workflow_dispatch:
@@ -31,4 +43,4 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install requests pillow 'google-auth>=2.0'
       - run: python -m unittest discover -s tests -v
-      - run: python -m py_compile main.py voice_engine.py media_qc.py
+      - run: python -m py_compile main.py voice_engine.py media_qc.py publishing.py publish.py thumbs.py
