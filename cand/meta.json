@@ -1,5 +1,16 @@
 {
- "sprite20": {
+ "sprite0": {
+  "title": "File:Gigantic jet NOIRLab.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Gigantic_jet_NOIRLab.jpg/960px-Gigantic_jet_NOIRLab.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Gigantic_jet_NOIRLab.jpg",
+  "license": "CC BY 4.0",
+  "artist": "International Gemini Observatory/NOIRLab/NSF/AURA/A. Smith",
+  "size": [
+   3888,
+   2592
+  ]
+ },
+ "sprite1": {
   "title": "File:Sprites-Argentina-2014-02-02.png",
   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Sprites-Argentina-2014-02-02.png/960px-Sprites-Argentina-2014-02-02.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
   "page": "https://commons.wikimedia.org/wiki/File:Sprites-Argentina-2014-02-02.png",
@@ -10,7 +21,7 @@
    913
   ]
  },
- "sprite21": {
+ "sprite2": {
   "title": "File:Red Sprites from the ISS (53791152564).jpg",
   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Red_Sprites_from_the_ISS_%2853791152564%29.jpg/960px-Red_Sprites_from_the_ISS_%2853791152564%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
   "page": "https://commons.wikimedia.org/wiki/File:Red_Sprites_from_the_ISS_(53791152564).jpg",
@@ -21,95 +32,18 @@
    5504
   ]
  },
- "sprite22": {
-  "title": "File:Midsummer Night Brings Sprites.jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Midsummer_Night_Brings_Sprites.jpg/960px-Midsummer_Night_Brings_Sprites.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Midsummer_Night_Brings_Sprites.jpg",
-  "license": "CC BY 4.0",
-  "artist": "P. Horálek/ESO",
-  "size": [
-   9000,
-   4847
-  ]
- },
- "sprite23": {
-  "title": "File:Sprites at Paranal Observatory (potw1505c).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Sprites_at_Paranal_Observatory_%28potw1505c%29.jpg/960px-Sprites_at_Paranal_Observatory_%28potw1505c%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Sprites_at_Paranal_Observatory_(potw1505c).jpg",
-  "license": "CC BY 4.0",
-  "artist": "P. Horálek/ESO",
-  "size": [
-   5787,
-   3661
-  ]
- },
- "sprite24": {
-  "title": "File:Sprites at Paranal Observatory (potw1505c).tiff",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Sprites_at_Paranal_Observatory_%28potw1505c%29.tiff/lossy-page1-960px-Sprites_at_Paranal_Observatory_%28potw1505c%29.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Sprites_at_Paranal_Observatory_(potw1505c).tiff",
-  "license": "CC BY 4.0",
-  "artist": "P. Horálek/ESO",
-  "size": [
-   5787,
-   3661
-  ]
- },
- "sprite25": {
-  "title": "File:Sprites in stack of images from GMN camera.jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Sprites_in_stack_of_images_from_GMN_camera.jpg/960px-Sprites_in_stack_of_images_from_GMN_camera.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Sprites_in_stack_of_images_from_GMN_camera.jpg",
-  "license": "CC0",
-  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Nikola\" title=\"User:Nikola\">Nikola</a>",
-  "size": [
-   1280,
-   720
-  ]
- },
- "sprite26": {
-  "title": "File:Time-lapse Thunderstorm (iss071e170351).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Time-lapse_Thunderstorm_%28iss071e170351%29.jpg/960px-Time-lapse_Thunderstorm_%28iss071e170351%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Time-lapse_Thunderstorm_(iss071e170351).jpg",
+ "sprite3": {
+  "title": "File:Red sprite lightning seen from ISS (ISS031-E-010712).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Red_sprite_lightning_seen_from_ISS_%28ISS031-E-010712%29.jpg/960px-Red_sprite_lightning_seen_from_ISS_%28ISS031-E-010712%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Red_sprite_lightning_seen_from_ISS_(ISS031-E-010712).jpg",
   "license": "Public domain",
-  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.nasa.gov/johnson/\">NASA Johnson Space Center / Matthew Dominick</a>",
+  "artist": "NASA/Expedition 31",
   "size": [
-   8256,
-   5504
+   1440,
+   960
   ]
  },
- "sprite27": {
-  "title": "File:Sprites at La Silla Observatory (potw1505d).tiff",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Sprites_at_La_Silla_Observatory_%28potw1505d%29.tiff/lossy-page1-960px-Sprites_at_La_Silla_Observatory_%28potw1505d%29.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Sprites_at_La_Silla_Observatory_(potw1505d).tiff",
-  "license": "CC BY 4.0",
-  "artist": "P. Horálek/ESO",
-  "size": [
-   6725,
-   3018
-  ]
- },
- "sprite28": {
-  "title": "File:Sprites at La Silla Observatory (potw1505d).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Sprites_at_La_Silla_Observatory_%28potw1505d%29.jpg/960px-Sprites_at_La_Silla_Observatory_%28potw1505d%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Sprites_at_La_Silla_Observatory_(potw1505d).jpg",
-  "license": "CC BY 4.0",
-  "artist": "P. Horálek/ESO",
-  "size": [
-   6725,
-   3018
-  ]
- },
- "sprite29": {
-  "title": "File:Midsummer night brings sprites — rare phenomenon caught on camera at La Silla (potw1505a).tiff",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Midsummer_night_brings_sprites_%E2%80%94_rare_phenomenon_caught_on_camera_at_La_Silla_%28potw1505a%29.tiff/lossy-page1-960px-Midsummer_night_brings_sprites_%E2%80%94_rare_phenomenon_caught_on_camera_at_La_Silla_%28potw1505a%29.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Midsummer_night_brings_sprites_%E2%80%94_rare_phenomenon_caught_on_camera_at_La_Silla_(potw1505a).tiff",
-  "license": "CC BY 4.0",
-  "artist": "P. Horálek/ESO",
-  "size": [
-   9000,
-   4847
-  ]
- },
- "sprite210": {
+ "sprite4": {
   "title": "File:BigRed-Sprite.jpg",
   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/BigRed-Sprite.jpg/960px-BigRed-Sprite.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
   "page": "https://commons.wikimedia.org/wiki/File:BigRed-Sprite.jpg",
@@ -120,224 +54,598 @@
    1163
   ]
  },
- "sprite211": {
-  "title": "File:Sprite over Southeast Asia from ISS.jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Sprite_over_Southeast_Asia_from_ISS.jpg/960px-Sprite_over_Southeast_Asia_from_ISS.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Sprite_over_Southeast_Asia_from_ISS.jpg",
+ "sprite5": {
+  "title": "File:The Comet, the Planets, and the Sprite (iotw2151a).tiff",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/The_Comet%2C_the_Planets%2C_and_the_Sprite_%28iotw2151a%29.tiff/lossy-page1-960px-The_Comet%2C_the_Planets%2C_and_the_Sprite_%28iotw2151a%29.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Comet,_the_Planets,_and_the_Sprite_(iotw2151a).tiff",
+  "license": "CC BY 4.0",
+  "artist": "International Gemini Observatory/NOIRLab/NSF/AURA",
+  "size": [
+   3888,
+   2592
+  ]
+ },
+ "sprite6": {
+  "title": "File:The Comet, the Planets, and the Sprite (iotw2151a).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/The_Comet%2C_the_Planets%2C_and_the_Sprite_%28iotw2151a%29.jpg/960px-The_Comet%2C_the_Planets%2C_and_the_Sprite_%28iotw2151a%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Comet,_the_Planets,_and_the_Sprite_(iotw2151a).jpg",
+  "license": "CC BY 4.0",
+  "artist": "International Gemini Observatory/NOIRLab/NSF/AURA",
+  "size": [
+   3888,
+   2592
+  ]
+ },
+ "sprite7": {
+  "title": "File:ISS-44 Red Sprites, northwest Mexico.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/ISS-44_Red_Sprites%2C_northwest_Mexico.jpg/960px-ISS-44_Red_Sprites%2C_northwest_Mexico.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:ISS-44_Red_Sprites,_northwest_Mexico.jpg",
   "license": "Public domain",
-  "artist": "Matthew Dominick",
+  "artist": "NASA",
+  "size": [
+   4928,
+   3280
+  ]
+ },
+ "sprite8": {
+  "title": "File:Midsummer Night Brings Sprites.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Midsummer_Night_Brings_Sprites.jpg/960px-Midsummer_Night_Brings_Sprites.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Midsummer_Night_Brings_Sprites.jpg",
+  "license": "CC BY 4.0",
+  "artist": "P. Horálek/ESO",
+  "size": [
+   9000,
+   4847
+  ]
+ },
+ "sprite9": {
+  "title": "File:Time-lapse Thunderstorm (iss071e170351).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Time-lapse_Thunderstorm_%28iss071e170351%29.jpg/960px-Time-lapse_Thunderstorm_%28iss071e170351%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Time-lapse_Thunderstorm_(iss071e170351).jpg",
+  "license": "Public domain",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.nasa.gov/johnson/\">NASA Johnson Space Center / Matthew Dominick</a>",
   "size": [
    8256,
    5504
   ]
  },
- "salt20": {
-  "title": "File:Dust and Salt off Coast of Nambia (MODIS).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Dust_and_Salt_off_Coast_of_Nambia_%28MODIS%29.jpg/960px-Dust_and_Salt_off_Coast_of_Nambia_%28MODIS%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Dust_and_Salt_off_Coast_of_Nambia_(MODIS).jpg",
-  "license": "Public domain",
-  "artist": "MODIS Land Rapid Response Team, NASA GSFC",
+ "sprite10": {
+  "title": "File:Gigantic Jet from Gemini North.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Gigantic_Jet_from_Gemini_North.jpg/960px-Gigantic_Jet_from_Gemini_North.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Gigantic_Jet_from_Gemini_North.jpg",
+  "license": "CC BY 4.0",
+  "artist": "International Gemini Observatory/NOIRLab/NSF/AURA/A. Smith",
   "size": [
-   4333,
-   3410
+   1450,
+   1450
   ]
  },
- "salt21": {
-  "title": "File:Freddy fills up Lake Ihotry (MODIS).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Freddy_fills_up_Lake_Ihotry_%28MODIS%29.jpg/960px-Freddy_fills_up_Lake_Ihotry_%28MODIS%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Freddy_fills_up_Lake_Ihotry_(MODIS).jpg",
-  "license": "Public domain",
-  "artist": "MODIS Land Rapid Response Team, NASA GSFC",
+ "sprite11": {
+  "title": "File:Sprites in stack of images from GMN camera.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Sprites_in_stack_of_images_from_GMN_camera.jpg/960px-Sprites_in_stack_of_images_from_GMN_camera.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sprites_in_stack_of_images_from_GMN_camera.jpg",
+  "license": "CC0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Nikola\" title=\"User:Nikola\">Nikola</a>",
   "size": [
-   1272,
-   699
+   1280,
+   720
   ]
  },
- "salt22": {
-  "title": "File:Chile's Atacama Desert ESA219548.jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Chile%27s_Atacama_Desert_ESA219548.jpg/960px-Chile%27s_Atacama_Desert_ESA219548.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Chile%27s_Atacama_Desert_ESA219548.jpg",
+ "veins0": {
+  "title": "File:Image of a wrist with blue veins visible.JPG",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Image_of_a_wrist_with_blue_veins_visible.JPG/960px-Image_of_a_wrist_with_blue_veins_visible.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Image_of_a_wrist_with_blue_veins_visible.JPG",
+  "license": "CC BY-SA 3.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:ARBAY\" title=\"User:ARBAY\">ARBAY</a>",
+  "size": [
+   3072,
+   2304
+  ]
+ },
+ "veins1": {
+  "title": "File:Skin ^ veins - Flickr - Stiller Beobachter.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Skin_%5E_veins_-_Flickr_-_Stiller_Beobachter.jpg/960px-Skin_%5E_veins_-_Flickr_-_Stiller_Beobachter.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Skin_%5E_veins_-_Flickr_-_Stiller_Beobachter.jpg",
+  "license": "CC BY 2.0",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/56091199@N03\">Stiller Beobachter</a> from Ansbach, Germany",
+  "size": [
+   2913,
+   3337
+  ]
+ },
+ "veins2": {
+  "title": "File:Stephen Donaldson Oakland 1984.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Stephen_Donaldson_Oakland_1984.jpg/960px-Stephen_Donaldson_Oakland_1984.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Stephen_Donaldson_Oakland_1984.jpg",
+  "license": "CC BY-SA 3.0",
+  "artist": "Tom Cahill",
+  "size": [
+   2331,
+   3422
+  ]
+ },
+ "veins3": {
+  "title": "File:Inherited syphilis.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Inherited_syphilis.jpg/960px-Inherited_syphilis.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Inherited_syphilis.jpg",
+  "license": "Public domain",
+  "artist": "F. F. Maury MD and L. A. Duhring MD (editors)",
+  "size": [
+   1252,
+   1544
+  ]
+ },
+ "veins20": {
+  "title": "File:Arm veins - 20090522.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Arm_veins_-_20090522.jpg/960px-Arm_veins_-_20090522.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Arm_veins_-_20090522.jpg",
+  "license": "CC BY 2.0",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/photos/87506973@N00\">Colin Davis</a> from <a href=\"https://en.wikipedia.org/wiki/Chicago\" class=\"extiw\" title=\"w:Chicago\">Chicago</",
+  "size": [
+   4130,
+   2726
+  ]
+ },
+ "veins21": {
+  "title": "File:Leonardo da Vinci - RCIN 919012, Verso The muscles of the face and arm, and the nerves and veins of the hand c.1510-11.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Leonardo_da_Vinci_-_RCIN_919012%2C_Verso_The_muscles_of_the_face_and_arm%2C_and_the_nerves_and_veins_of_the_hand_c.1510-11.jpg/960px-Leonardo_da_Vinci_-_RCIN_919012%2C_Verso_The_muscles_of_the_face_and_arm%2C_and_the_nerves_and_veins_of_the_hand_c.1510-11.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_RCIN_919012,_Verso_The_muscles_of_the_face_and_arm,_and_the_nerves_and_veins_of_the_hand_c.1510-11.jpg",
+  "license": "Public domain",
+  "artist": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Leonardo_da_Vinci\" class=\"extiw\" title=\"w:en:Leonardo da Vinci\"><span title=\"Italian Renaissance polymath (1452−1519)\">Leonardo da Vinci</span></a></bdi>",
+  "size": [
+   1659,
+   2250
+  ]
+ },
+ "veins22": {
+  "title": "File:Outstretched man's arm - 20170514.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Outstretched_man%27s_arm_-_20170514.jpg/960px-Outstretched_man%27s_arm_-_20170514.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Outstretched_man%27s_arm_-_20170514.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Ajit7851&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Ajit7851 (page does not exist)\">Ajit7851</a>.",
+  "size": [
+   3120,
+   4160
+  ]
+ },
+ "veins23": {
+  "title": "File:Experiment to demonstrate valves in the veins, 1628. Wellcome M0013867.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Experiment_to_demonstrate_valves_in_the_veins%2C_1628._Wellcome_M0013867.jpg/960px-Experiment_to_demonstrate_valves_in_the_veins%2C_1628._Wellcome_M0013867.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Experiment_to_demonstrate_valves_in_the_veins,_1628._Wellcome_M0013867.jpg",
+  "license": "CC BY 4.0",
+  "artist": "",
+  "size": [
+   3921,
+   2690
+  ]
+ },
+ "veins24": {
+  "title": "File:Frank de mulder.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Frank_de_mulder.jpg/960px-Frank_de_mulder.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Frank_de_mulder.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:MicheleVD&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:MicheleVD (page does not exist)\">MicheleVD</a>",
+  "size": [
+   2362,
+   2954
+  ]
+ },
+ "veins25": {
+  "title": "File:Arm counter-current flow.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Arm_counter-current_flow.jpg/960px-Arm_counter-current_flow.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Arm_counter-current_flow.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Cruithne9\" title=\"User:Cruithne9\">Cruithne9</a>",
+  "size": [
+   1000,
+   528
+  ]
+ },
+ "veins26": {
+  "title": "File:Preserved human left hand, mid 19th century HUMAN REMAINS. B Wellcome L0057747.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Preserved_human_left_hand%2C_mid_19th_century_HUMAN_REMAINS._B_Wellcome_L0057747.jpg/960px-Preserved_human_left_hand%2C_mid_19th_century_HUMAN_REMAINS._B_Wellcome_L0057747.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Preserved_human_left_hand,_mid_19th_century_HUMAN_REMAINS._B_Wellcome_L0057747.jpg",
+  "license": "CC BY 4.0",
+  "artist": "",
+  "size": [
+   4060,
+   2740
+  ]
+ },
+ "veins27": {
+  "title": "File:ChenKuangyi.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/ChenKuangyi.jpg/960px-ChenKuangyi.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:ChenKuangyi.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Kuyohong\" title=\"User:Kuyohong\">邱鈺鋒</a>",
+  "size": [
+   1000,
+   1500
+  ]
+ },
+ "veins28": {
+  "title": "File:Aviation Support Equipment Technician E (Electrical) 2nd Class R. Smith tests out a mobile air conditioning unit outside an Aircraft Intermediate Maintenance Department (AIMD) shop - DPLA - 4c5521584a986e49e24f9087f5eb7dbb.jpeg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Aviation_Support_Equipment_Technician_E_%28Electrical%29_2nd_Class_R._Smith_tests_out_a_mobile_air_conditioning_unit_outside_an_Aircraft_Intermediate_Maintenance_Department_%28AIMD%29_shop_-_DPLA_-_4c5521584a986e49e24f9087f5eb7dbb.jpeg/960px-thumbnail.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Aviation_Support_Equipment_Technician_E_(Electrical)_2nd_Class_R._Smith_tests_out_a_mobile_air_conditioning_unit_outside_an_Aircraft_Intermediate_Maintenance_Department_(AIMD)_shop_-_DPLA_-_4c5521584a986e49e24f9087f5eb7dbb.jpeg",
+  "license": "Public domain",
+  "artist": "Department of Defense. American Forces Information Service. Defense Visual Information Center. 1994",
+  "size": [
+   2800,
+   1870
+  ]
+ },
+ "veins29": {
+  "title": "File:W. Harvey; Exercitatio anatomica...; valves in forearm. Wellcome L0019696.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/W._Harvey%3B_Exercitatio_anatomica...%3B_valves_in_forearm._Wellcome_L0019696.jpg/960px-W._Harvey%3B_Exercitatio_anatomica...%3B_valves_in_forearm._Wellcome_L0019696.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:W._Harvey;_Exercitatio_anatomica...;_valves_in_forearm._Wellcome_L0019696.jpg",
+  "license": "CC BY 4.0",
+  "artist": "",
+  "size": [
+   4728,
+   3319
+  ]
+ },
+ "veins210": {
+  "title": "File:Opening a vein - DPLA - 2b4991b5f15c7bfca8dd67beabcec5bb.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Opening_a_vein_-_DPLA_-_2b4991b5f15c7bfca8dd67beabcec5bb.jpg/960px-Opening_a_vein_-_DPLA_-_2b4991b5f15c7bfca8dd67beabcec5bb.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Opening_a_vein_-_DPLA_-_2b4991b5f15c7bfca8dd67beabcec5bb.jpg",
+  "license": "Public domain",
+  "artist": "Rowlandson, Thomas, 1756-1827",
+  "size": [
+   3188,
+   2402
+  ]
+ },
+ "veins211": {
+  "title": "File:WMS 93, Arzneibuch, Book of medical receipts Wellcome L0031661.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/WMS_93%2C_Arzneibuch%2C_Book_of_medical_receipts_Wellcome_L0031661.jpg/960px-WMS_93%2C_Arzneibuch%2C_Book_of_medical_receipts_Wellcome_L0031661.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:WMS_93,_Arzneibuch,_Book_of_medical_receipts_Wellcome_L0031661.jpg",
+  "license": "CC BY 4.0",
+  "artist": "",
+  "size": [
+   2531,
+   4357
+  ]
+ },
+ "salt0": {
+  "title": "File:Anse Source d'Argent 2-La Digue.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Anse_Source_d%27Argent_2-La_Digue.jpg/960px-Anse_Source_d%27Argent_2-La_Digue.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Anse_Source_d%27Argent_2-La_Digue.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "Tobias Alt, <a href=\"//commons.wikimedia.org/wiki/User:Tobi_87\" title=\"User:Tobi 87\">Tobi 87</a>",
+  "size": [
+   2000,
+   1435
+  ]
+ },
+ "salt1": {
+  "title": "File:Dry sea salt, Sero Colorado Ocean Plateau, San Nicolas Aruba.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Dry_sea_salt%2C_Sero_Colorado_Ocean_Plateau%2C_San_Nicolas_Aruba.jpg/960px-Dry_sea_salt%2C_Sero_Colorado_Ocean_Plateau%2C_San_Nicolas_Aruba.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Dry_sea_salt,_Sero_Colorado_Ocean_Plateau,_San_Nicolas_Aruba.jpg",
+  "license": "CC0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Ginelly.Q\" title=\"User:Ginelly.Q\">Ginelly.Q</a>",
+  "size": [
+   4000,
+   3000
+  ]
+ },
+ "salt2": {
+  "title": "File:Baltic Sea view from Schmiedeberg hill in Rerik, 2025-06-23.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Baltic_Sea_view_from_Schmiedeberg_hill_in_Rerik%2C_2025-06-23.jpg/960px-Baltic_Sea_view_from_Schmiedeberg_hill_in_Rerik%2C_2025-06-23.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Baltic_Sea_view_from_Schmiedeberg_hill_in_Rerik,_2025-06-23.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Radomianin\" title=\"User:Radomianin\">Radomianin</a>",
+  "size": [
+   5978,
+   3968
+  ]
+ },
+ "salt3": {
+  "title": "File:Thornback Cowfish, Lactoria fornasini.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Thornback_Cowfish%2C_Lactoria_fornasini.jpg/960px-Thornback_Cowfish%2C_Lactoria_fornasini.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Thornback_Cowfish,_Lactoria_fornasini.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Uradn&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Uradn (page does not exist)\">victorius eps</a>",
+  "size": [
+   3164,
+   1912
+  ]
+ },
+ "salt4": {
+  "title": "File:Shriver's Salt Water Taffy & Fudge on Ocean City NJ boardwalk.jpeg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Shriver%27s_Salt_Water_Taffy_%26_Fudge_on_Ocean_City_NJ_boardwalk.jpeg/960px-Shriver%27s_Salt_Water_Taffy_%26_Fudge_on_Ocean_City_NJ_boardwalk.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Shriver%27s_Salt_Water_Taffy_%26_Fudge_on_Ocean_City_NJ_boardwalk.jpeg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Dough4872\" title=\"User:Dough4872\">Dough4872</a>",
+  "size": [
+   5712,
+   4284
+  ]
+ },
+ "salt5": {
+  "title": "File:Pacific Ocean salinity June 2026 ESA524355.tiff",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Pacific_Ocean_salinity_June_2026_ESA524355.tiff/lossy-page1-960px-Pacific_Ocean_salinity_June_2026_ESA524355.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Pacific_Ocean_salinity_June_2026_ESA524355.tiff",
   "license": "CC BY-SA 3.0 igo",
   "artist": "European Space Agency",
   "size": [
-   2241,
-   2241
+   2889,
+   2167
   ]
  },
- "salt23": {
-  "title": "File:Namibia (MODIS 2019-11-25).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Namibia_%28MODIS_2019-11-25%29.jpg/960px-Namibia_%28MODIS_2019-11-25%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Namibia_(MODIS_2019-11-25).jpg",
-  "license": "Public domain",
-  "artist": "MODIS Land Rapid Response Team, NASA GSFC",
-  "size": [
-   2547,
-   2009
-  ]
- },
- "salt24": {
-  "title": "File:Western Australia (MODIS 2020-10-01).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Western_Australia_%28MODIS_2020-10-01%29.jpg/960px-Western_Australia_%28MODIS_2020-10-01%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Western_Australia_(MODIS_2020-10-01).jpg",
-  "license": "Public domain",
-  "artist": "MODIS Land Rapid Response Team, NASA GSFC",
-  "size": [
-   2408,
-   1863
-  ]
- },
- "salt25": {
-  "title": "File:Namib Desert (Satellite picture).tif",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Namib_Desert_%28Satellite_picture%29.tif/lossy-page1-960px-Namib_Desert_%28Satellite_picture%29.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Namib_Desert_(Satellite_picture).tif",
+ "salt6": {
+  "title": "File:Pacific Ocean salinity June 2026 ESA524355.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Pacific_Ocean_salinity_June_2026_ESA524355.jpg/960px-Pacific_Ocean_salinity_June_2026_ESA524355.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Pacific_Ocean_salinity_June_2026_ESA524355.jpg",
   "license": "CC BY-SA 3.0 igo",
-  "artist": "ESA",
+  "artist": "European Space Agency",
   "size": [
-   10236,
-   8337
+   2889,
+   2167
   ]
  },
- "salt26": {
-  "title": "File:Ghana (14399367202).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Ghana_%2814399367202%29.jpg/960px-Ghana_%2814399367202%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Ghana_(14399367202).jpg",
+ "salt7": {
+  "title": "File:The salt of the sea for me (NYPL Hades-609611-1994645).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/The_salt_of_the_sea_for_me_%28NYPL_Hades-609611-1994645%29.jpg/960px-The_salt_of_the_sea_for_me_%28NYPL_Hades-609611-1994645%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:The_salt_of_the_sea_for_me_(NYPL_Hades-609611-1994645).jpg",
   "license": "Public domain",
-  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/24662369@N07\">NASA Goddard Space Flight Center</a> from Greenbelt, MD, USA",
+  "artist": "Scan by NYPL",
   "size": [
-   2400,
-   2400
+   5408,
+   7208
+  ]
+ },
+ "salt8": {
+  "title": "File:The salt of the sea for me (NYPL Hades-609611-1994647).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/The_salt_of_the_sea_for_me_%28NYPL_Hades-609611-1994647%29.jpg/960px-The_salt_of_the_sea_for_me_%28NYPL_Hades-609611-1994647%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:The_salt_of_the_sea_for_me_(NYPL_Hades-609611-1994647).jpg",
+  "license": "Public domain",
+  "artist": "Scan by NYPL",
+  "size": [
+   5367,
+   7130
+  ]
+ },
+ "salt9": {
+  "title": "File:The salt of the sea for me (NYPL Hades-609611-1994646).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/The_salt_of_the_sea_for_me_%28NYPL_Hades-609611-1994646%29.jpg/960px-The_salt_of_the_sea_for_me_%28NYPL_Hades-609611-1994646%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:The_salt_of_the_sea_for_me_(NYPL_Hades-609611-1994646).jpg",
+  "license": "Public domain",
+  "artist": "Scan by NYPL",
+  "size": [
+   5367,
+   7130
+  ]
+ },
+ "salt10": {
+  "title": "File:The salt of the sea for me (NYPL Hades-609611-1256562).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/The_salt_of_the_sea_for_me_%28NYPL_Hades-609611-1256562%29.jpg/960px-The_salt_of_the_sea_for_me_%28NYPL_Hades-609611-1256562%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:The_salt_of_the_sea_for_me_(NYPL_Hades-609611-1256562).jpg",
+  "license": "Public domain",
+  "artist": "Scan by NYPL",
+  "size": [
+   5339,
+   7076
+  ]
+ },
+ "salt11": {
+  "title": "File:Sea water Virgo.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Sea_water_Virgo.jpg/960px-Sea_water_Virgo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sea_water_Virgo.jpg",
+  "license": "CC BY 2.5",
+  "artist": "<a href=\"https://en.wikipedia.org/wiki/User:Jyi1693\" class=\"extiw\" title=\"en:User:Jyi1693\">Jyi1693</a>",
+  "size": [
+   1600,
+   1200
+  ]
+ },
+ "proto0": {
+  "title": "File:Methods of imaging the lymphatic system.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Methods_of_imaging_the_lymphatic_system.jpg/960px-Methods_of_imaging_the_lymphatic_system.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Methods_of_imaging_the_lymphatic_system.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:SGUL_lymres&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:SGUL lymres (page does not exist)\">SGUL lymres</a>",
+  "size": [
+   2250,
+   3250
+  ]
+ },
+ "proto1": {
+  "title": "File:2025-07-11 PAF Cobras 002.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/2025-07-11_PAF_Cobras_002.jpg/960px-2025-07-11_PAF_Cobras_002.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:2025-07-11_PAF_Cobras_002.jpg",
+  "license": "Public domain",
+  "artist": "5th Fighter Wing (5FW), Philippine Air Force (PAF)",
+  "size": [
+   2048,
+   1332
+  ]
+ },
+ "proto2": {
+  "title": "File:2025-07-11 PAF Cobras 003.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/2025-07-11_PAF_Cobras_003.jpg/960px-2025-07-11_PAF_Cobras_003.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:2025-07-11_PAF_Cobras_003.jpg",
+  "license": "Public domain",
+  "artist": "5th Fighter Wing (5FW), Philippine Air Force (PAF)",
+  "size": [
+   2048,
+   1332
+  ]
+ },
+ "proto3": {
+  "title": "File:2025-07-11 PAF Cobras 001.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/2025-07-11_PAF_Cobras_001.jpg/960px-2025-07-11_PAF_Cobras_001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:2025-07-11_PAF_Cobras_001.jpg",
+  "license": "Public domain",
+  "artist": "5th Fighter Wing (5FW), Philippine Air Force (PAF)",
+  "size": [
+   2028,
+   2048
+  ]
+ },
+ "proto4": {
+  "title": "File:Maturation of the lymphatic system.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Maturation_of_the_lymphatic_system.jpg/960px-Maturation_of_the_lymphatic_system.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Maturation_of_the_lymphatic_system.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:SGUL_lymres&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:SGUL lymres (page does not exist)\">SGUL lymres</a>",
+  "size": [
+   4000,
+   2250
+  ]
+ },
+ "proto5": {
+  "title": "File:Mattei's electro-homeopathic treatments, Bologna, Italy, 187 Wellcome L0057834.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Mattei%27s_electro-homeopathic_treatments%2C_Bologna%2C_Italy%2C_187_Wellcome_L0057834.jpg/960px-Mattei%27s_electro-homeopathic_treatments%2C_Bologna%2C_Italy%2C_187_Wellcome_L0057834.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Mattei%27s_electro-homeopathic_treatments,_Bologna,_Italy,_187_Wellcome_L0057834.jpg",
+  "license": "CC BY 4.0",
+  "artist": "",
+  "size": [
+   4256,
+   2832
+  ]
+ },
+ "proto6": {
+  "title": "File:Cloaca Maxima (IA mma cloaca maxima 283141).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Cloaca_Maxima_%28IA_mma_cloaca_maxima_283141%29.jpg/960px-Cloaca_Maxima_%28IA_mma_cloaca_maxima_283141%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Cloaca_Maxima_(IA_mma_cloaca_maxima_283141).jpg",
+  "license": "Public domain",
+  "artist": "<div class=\"fn value\">\nRobert Macpherson</div>",
+  "size": [
+   4000,
+   3032
   ]
  },
  "sun0": {
-  "title": "File:SDO 20200226 001038 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/SDO_20200226_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20200226_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20200226_001038_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Traditional Salt Maker.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Traditional_Salt_Maker.jpg/960px-Traditional_Salt_Maker.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Traditional_Salt_Maker.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Surya_Edy_Gautama\" title=\"User:Surya Edy Gautama\">Surya Edy Gautama</a>",
   "size": [
-   4096,
-   4096
+   4950,
+   6187
   ]
  },
  "sun1": {
-  "title": "File:SDO 20230308 001038 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/SDO_20230308_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20230308_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20230308_001038_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:1986-07-SeaSalt-Basin SalinDeGiraud.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/1986-07-SeaSalt-Basin_SalinDeGiraud.jpg/960px-1986-07-SeaSalt-Basin_SalinDeGiraud.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:1986-07-SeaSalt-Basin_SalinDeGiraud.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Rsuessrb\" title=\"User:Rsuessrb\">Rolf Süssbrich</a>",
   "size": [
-   4096,
-   4096
+   2500,
+   1568
   ]
  },
  "sun2": {
-  "title": "File:SDO 20180214 000000 4096 HMIIC (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/SDO_20180214_000000_4096_HMIIC_%28HMI%29.jpg/960px-SDO_20180214_000000_4096_HMIIC_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20180214_000000_4096_HMIIC_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Sea Salt Collection - Dry Creek South Australia.JPG",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Sea_Salt_Collection_-_Dry_Creek_South_Australia.JPG/960px-Sea_Salt_Collection_-_Dry_Creek_South_Australia.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sea_Salt_Collection_-_Dry_Creek_South_Australia.JPG",
+  "license": "CC BY-SA 3.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Peripitus\" title=\"User:Peripitus\">Peripitus</a>",
   "size": [
-   4096,
-   4096
+   3872,
+   2592
   ]
  },
  "sun3": {
-  "title": "File:SDO 20240810 000000 4096 HMIIC (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/SDO_20240810_000000_4096_HMIIC_%28HMI%29.jpg/960px-SDO_20240810_000000_4096_HMIIC_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20240810_000000_4096_HMIIC_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:No swimming and Sea Salt Collection.JPG",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/No_swimming_and_Sea_Salt_Collection.JPG/960px-No_swimming_and_Sea_Salt_Collection.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:No_swimming_and_Sea_Salt_Collection.JPG",
+  "license": "CC BY-SA 3.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Peripitus\" title=\"User:Peripitus\">Peripitus</a>",
   "size": [
-   4096,
-   4096
+   2592,
+   3872
   ]
  },
  "sun4": {
-  "title": "File:SDO 20160812 001039 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/SDO_20160812_001039_4096_HMII_%28HMI%29.jpg/960px-SDO_20160812_001039_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20160812_001039_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Salt wells carved into lava rock at Pu’uhonua O Honaunau National Historic Park, Honaunau, Hawaii for the purpose of harvesting sea salt.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Salt_wells_carved_into_lava_rock_at_Pu%E2%80%99uhonua_O_Honaunau_National_Historic_Park%2C_Honaunau%2C_Hawaii_for_the_purpose_of_harvesting_sea_salt.jpg/960px-Salt_wells_carved_into_lava_rock_at_Pu%E2%80%99uhonua_O_Honaunau_National_Historic_Park%2C_Honaunau%2C_Hawaii_for_the_purpose_of_harvesting_sea_salt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Salt_wells_carved_into_lava_rock_at_Pu%E2%80%99uhonua_O_Honaunau_National_Historic_Park,_Honaunau,_Hawaii_for_the_purpose_of_harvesting_sea_salt.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Caraleer&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Caraleer (page does not exist)\">Lindley Rabin</a>",
   "size": [
-   4096,
-   4096
+   2899,
+   3865
   ]
  },
  "sun5": {
-  "title": "File:SDO 20160727 001039 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/SDO_20160727_001039_4096_HMII_%28HMI%29.jpg/960px-SDO_20160727_001039_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20160727_001039_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Sea salt awaiting shipping. Workers wear dark glasses or sun dazzled. (27093908579).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Sea_salt_awaiting_shipping._Workers_wear_dark_glasses_or_sun_dazzled._%2827093908579%29.jpg/960px-Sea_salt_awaiting_shipping._Workers_wear_dark_glasses_or_sun_dazzled._%2827093908579%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sea_salt_awaiting_shipping._Workers_wear_dark_glasses_or_sun_dazzled._(27093908579).jpg",
+  "license": "CC BY 2.0",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/139791896@N06\">Dr Mary Gillham Archive Project</a>",
   "size": [
-   4096,
-   4096
+   1500,
+   977
   ]
  },
  "sun6": {
-  "title": "File:SDO 20170902 001038 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/SDO_20170902_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20170902_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20170902_001038_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Salt wells or traps carved into lava rock at Honaunau, Hawaii in Pu’uhonua O Honaunau National Historic Park for the purpose of harvesting sea salt.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Salt_wells_or_traps_carved_into_lava_rock_at_Honaunau%2C_Hawaii_in_Pu%E2%80%99uhonua_O_Honaunau_National_Historic_Park_for_the_purpose_of_harvesting_sea_salt.jpg/960px-Salt_wells_or_traps_carved_into_lava_rock_at_Honaunau%2C_Hawaii_in_Pu%E2%80%99uhonua_O_Honaunau_National_Historic_Park_for_the_purpose_of_harvesting_sea_salt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Salt_wells_or_traps_carved_into_lava_rock_at_Honaunau,_Hawaii_in_Pu%E2%80%99uhonua_O_Honaunau_National_Historic_Park_for_the_purpose_of_harvesting_sea_salt.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Caraleer&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Caraleer (page does not exist)\">Lindley Rabin</a>",
   "size": [
-   4096,
-   4096
+   3024,
+   3265
   ]
  },
  "sun7": {
-  "title": "File:SDO 20140925 000610 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/SDO_20140925_000610_4096_HMII_%28HMI%29.jpg/960px-SDO_20140925_000610_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20140925_000610_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Amed Traditional Salt Maker.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Amed_Traditional_Salt_Maker.jpg/960px-Amed_Traditional_Salt_Maker.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Amed_Traditional_Salt_Maker.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Surya_Edy_Gautama\" title=\"User:Surya Edy Gautama\">Surya Edy Gautama</a>",
   "size": [
-   4096,
-   4096
+   5347,
+   3565
   ]
  },
  "sun8": {
-  "title": "File:SDO 20200805 001038 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/SDO_20200805_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20200805_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20200805_001038_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Salt storage building and salt piles at Salines d'Es Trenc (2013).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Salt_storage_building_and_salt_piles_at_Salines_d%27Es_Trenc_%282013%29.jpg/960px-Salt_storage_building_and_salt_piles_at_Salines_d%27Es_Trenc_%282013%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Salt_storage_building_and_salt_piles_at_Salines_d%27Es_Trenc_(2013).jpg",
+  "license": "CC BY-SA 2.0",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/genista/\">Kai Schreiber</a>",
   "size": [
-   4096,
-   4096
+   3888,
+   2592
   ]
  },
  "sun9": {
-  "title": "File:SDO 20200816 000438 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/SDO_20200816_000438_4096_HMII_%28HMI%29.jpg/960px-SDO_20200816_000438_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20200816_000438_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Fleur de Sel de Guérande 2026.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Fleur_de_Sel_de_Gu%C3%A9rande_2026.jpg/960px-Fleur_de_Sel_de_Gu%C3%A9rande_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Fleur_de_Sel_de_Gu%C3%A9rande_2026.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Laliv_g\" title=\"User:Laliv g\">Laliv g</a>",
   "size": [
-   4096,
-   4096
+   4000,
+   3000
   ]
  },
  "sun10": {
-  "title": "File:SDO 20210615 001038 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/SDO_20210615_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20210615_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20210615_001038_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Solar salt. (8107350195).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Solar_salt._%288107350195%29.jpg/960px-Solar_salt._%288107350195%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Solar_salt._(8107350195).jpg",
+  "license": "CC0",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/88123769@N02\">Bernard Spragg. NZ</a> from Christchurch, New Zealand",
   "size": [
-   4096,
-   4096
+   2000,
+   1500
   ]
  },
  "sun11": {
-  "title": "File:SDO 20210606 001038 4096 HMII (HMI).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/SDO_20210606_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20210606_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:SDO_20210606_001038_4096_HMII_(HMI).jpg",
-  "license": "Public domain",
-  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "title": "File:Solar salt. (8107355304).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Solar_salt._%288107355304%29.jpg/960px-Solar_salt._%288107355304%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Solar_salt._(8107355304).jpg",
+  "license": "CC0",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/88123769@N02\">Bernard Spragg. NZ</a> from Christchurch, New Zealand",
   "size": [
-   4096,
-   4096
+   2000,
+   1380
   ]
  }
 }
