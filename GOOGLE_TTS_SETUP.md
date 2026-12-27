@@ -13,7 +13,7 @@ The daily pipeline uses Google Cloud Text-to-Speech **Chirp 3 HD** with the docu
 
 ## Long narration and fallback behavior
 
-Cloud Text-to-Speech limits synchronous request content to 5,000 bytes. The adapter splits longer narration at sentence/word boundaries and keeps each request at or below 4,500 UTF-8 bytes, then joins the returned LINEAR16 WAV audio. A failed Google request falls back to Gemini TTS and then Edge TTS; one finished video does not mix providers.
+Google deprecated the Long Audio Synthesis endpoint on November 25, 2026 and scheduled its shutdown for January 28, 2027. The supported migration path is client-side chunking. Cloud Text-to-Speech limits synchronous request content to 5,000 bytes. The adapter splits longer narration at sentence/word boundaries and keeps each request at or below 4,500 UTF-8 bytes, then joins the returned LINEAR16 WAV audio. A failed Google request falls back to Gemini TTS and then Edge TTS; one finished video does not mix providers.
 
 ## Quality review
 
