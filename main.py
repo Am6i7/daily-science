@@ -806,10 +806,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         audio = f"[2:a]volume=0.07[m];[1:a][m]amix=inputs=2:duration=first:normalize=0,{loud}[a]"
     else:
         audio = f"[1:a]{loud}[a]"
+    # لا نضيف شريط تقدم أعلى الفيديو؛ نُبقي الصورة والترجمة فقط.
     video = f"[0:v]ass={D}/subs.ass[v]"
-    if h > w:  # شريط تقدم أعلى الـShort
-        video = (f"color=c=0xFFDD00:s={w}x14:r={FPS}[bar];[0:v]ass={D}/subs.ass[s];"
-                 f"[s][bar]overlay=x='-W+W*t/{t0:.3f}':y=0:shortest=1[v]")
     cmd += ["-filter_complex", f"{video};{audio}", "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "192k",
             "-ar", "44100", "-movflags", "+faststart", final]
