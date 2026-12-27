@@ -783,8 +783,8 @@ def audio_missing(path):
 
 
 def mux(D, final):
-    """يعالج الصوت وحده أولًا ثم يدمجه: loudnorm مع فلتر الفيديو معًا كان يترك فجوات 3 ثوانٍ."""
-    mix = D / "mix.wav"
+    """الصوت والصورة يُصنعان منفصلين ثم يُدمجان بالنسخ: معالجتهما معًا كانت تترك فجوات 3 ثوانٍ في الصوت."""
+    sound, picture = D / "sound.m4a", D / "picture.mp4"
     cmd = ["ffmpeg", "-y", "-i", str(D / "voice.wav")]
     loud = "loudnorm=I=-14:TP=-1.5:LRA=11"
     if os.path.exists("music.mp3"):
@@ -792,12 +792,14 @@ def mux(D, final):
         audio = f"[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first:normalize=0,{loud}[a]"
     else:
         audio = f"[0:a]{loud}[a]"
-    sh(cmd + ["-filter_complex", audio, "-map", "[a]", "-ar", "44100", "-c:a", "pcm_s16le", str(mix)])
+    sh(cmd + ["-filter_complex", audio, "-map", "[a]", "-ar", "44100", "-c:a", "aac", "-b:a", "192k", str(sound)])
     # لا نضيف شريط تقدم متحركًا أعلى الفيديو؛ نُبقي الترجمة فقط.
-    sh(["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-i", str(mix), "-vf", f"ass={D}/subs.ass",
-        "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-movflags", "+faststart", final])
+    sh(["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-an", "-vf", f"ass={D}/subs.ass",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", str(picture)])
+    sh(["ffmpeg", "-y", "-i", str(picture), "-i", str(sound), "-map", "0:v", "-map", "1:a",
+        "-c", "copy", "-movflags", "+faststart", final])
     missing = audio_missing(final)
+    print(f"{final}: audio missing {missing:.2f}s")
     if missing > 0.5:  # لا ننشر فيديو صوته متقطع
         raise RuntimeError(f"audio has holes: {missing:.1f}s missing")
 
