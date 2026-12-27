@@ -7,26 +7,40 @@ from media_quality import audit_media, audit_script, write_quality_report
 
 
 def valid_payload():
-    long_line = " ".join(["معلومة"] * 34)
-    short_line = " ".join(["حقيقة"] * 15)
+    long_scenes = []
+    for i in range(9):
+        line = " ".join(
+            ["هذه", f"معلومة{i}", "توضح", "كيف", "تتغير", "الظاهرة", "عندما", f"يتحرك{i}", "النظام", "بسرعة"] * 3
+            + ["وهذا", "يحدث", "بسبب", f"عامل{i}"]
+        )
+        long_scenes.append({
+            "narration": line,
+            "visual_query_en": "space stars",
+            "chapter": f"الفصل {i}",
+        })
+    short_lines = [
+        "لِلْأُخْطُبُوطِ ثَلَاثَةُ قُلُوبٍ تَنْبِضُ. اثنان يرسلان الدم نحو الخياشيم والثالث يغذي بقية الجسم باستمرار",
+        "دمه أزرق لأن بروتين الهيموسيانين يحمل الأكسجين باستخدام النحاس بدل الحديد في خلايا الدم عنده",
+        "أذرعه تملك شبكة أعصاب واسعة وتستطيع تذوق الأشياء بملامستها دون الاعتماد الكامل على الدماغ المركزي",
+        "يبدل لونه وملمسه ليختفي بين الصخور والشعاب البحرية. فأي قدرة تراهـا الأدهش ولماذا تختارها؟",
+    ]
     return {
-        "topic": "موضوع علمي",
-        "title": "لماذا يحدث هذا في الفضاء؟",
-        "description": "شرح علمي مبسط للظاهرة.",
-        "sources": ["NASA — nasa.gov", "ESA — esa.int"],
-        "tags": ["فضاء", "علم", "فيزياء", "كواكب", "نجوم", "علوم", "معلومة", "حقائق"],
-        "thumb_text": "سر الفضاء",
-        "scenes": [
-            {"narration": long_line, "visual_query_en": "space stars", "chapter": "البداية"}
-            for _ in range(9)
-        ],
+        "format": "unusual_creature",
+        "topic": "غرائب الأخطبوط",
+        "title": "كيف يعيش الأخطبوط بقلوبه الثلاثة؟",
+        "description": "شرح علمي مبسط عن الأخطبوط.",
+        "sources": ["Smithsonian — si.edu", "Britannica — britannica.com"],
+        "tags": ["أخطبوط", "أحياء", "محيط", "كائنات", "علم", "بحر", "حيوانات", "علوم"],
+        "thumb_text": "نبض غريب",
+        "scenes": long_scenes,
         "short": {
-            "title": "حقيقة مدهشة عن الفضاء",
-            "description": "معلومة علمية سريعة.",
-            "hook_text": "سر مخفي",
+            "title": "لماذا دمه أزرق؟",
+            "description": "حقائق غريبة عن الأخطبوط.",
+            "hook_text": "لماذا يملك ثلاثة قلوب؟",
+            "thumb_text": "دم أزرق",
             "scenes": [
-                {"narration": short_line, "visual_query_en": "space stars"}
-                for _ in range(4)
+                {"narration": line, "visual_query_en": "octopus ocean"}
+                for line in short_lines
             ],
         },
     }
@@ -73,7 +87,7 @@ class ScriptQualityTests(unittest.TestCase):
             payload = valid_payload()
             payload["short"]["scenes"][0]["narration"] = opening
             result = audit_script(payload)
-            self.assertTrue(any("أول جملة" in x for x in result["fixable"]), opening)
+            self.assertTrue(any("افتتاح" in x or "أول جملة" in x for x in result["fixable"]), opening)
 
     def test_missing_media_file_fails_without_running_ffprobe(self):
         result = audit_media(Path("does-not-exist.mp4"), "long")
