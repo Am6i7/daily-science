@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".publish-request"]  # تعديل هذا الملف ينشر آخر تجربة
+    paths: [".publish-request"]  # هذا الملف يحدد رقم معاينة تمت مراجعتها صراحةً
 concurrency:
   group: daily-video
   cancel-in-progress: false
@@ -34,9 +34,14 @@ jobs:
           fi
           run_info=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
           head_branch=$(printf '%s' "$run_info" | jq -r '.head_branch')
+          head_repo=$(printf '%s' "$run_info" | jq -r '.head_repository.full_name')
           workflow_path=$(printf '%s' "$run_info" | jq -r '.path')
-          if [ "$head_branch" != "main" ] || [ "$workflow_path" != ".github/workflows/preview.yml" ]; then
-            echo "الـrun المحدد ليس معاينة preview من main؛ لن يتم النشر."
+          run_status=$(printf '%s' "$run_info" | jq -r '.status')
+          run_conclusion=$(printf '%s' "$run_info" | jq -r '.conclusion')
+          if [ "$head_branch" != "main" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ] \
+             || [ "$workflow_path" != ".github/workflows/preview.yml" ] \
+             || [ "$run_status" != "completed" ] || [ "$run_conclusion" != "success" ]; then
+            echo "الـrun المحدد ليس معاينة ناجحة من main داخل هذا المستودع؛ لن يتم النشر."
             exit 1
           fi
           gh run download "$run_id" -n preview -D preview
