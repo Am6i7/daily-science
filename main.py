@@ -876,18 +876,23 @@ def ai_art(prompt, vertical=False):
     import io
     from PIL import Image
     from google.genai import types
+    # Prefer the current supported Gemini image models explicitly. Model-list metadata may
+    # omit supported_actions for image models, so discovery alone can silently skip them.
     names = []
     if os.environ.get("IMAGEMODEL"):
         names.append(os.environ["IMAGEMODEL"])
+    names.extend(["gemini-nano-banana-3", "gemini-3-pro-image",
+                  "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image"])
     try:
         for mo in client.models.list():
             n = mo.name.replace("models/", "")
             acts = getattr(mo, "supported_actions", None) or []
-            if "generateContent" in acts and ("image" in n or "nano-banana" in n) and n not in names:
+            if ("generateContent" in acts or "image" in n or "nano-banana" in n) and (
+                    "image" in n or "nano-banana" in n) and n not in names:
                 names.append(n)
     except Exception as e:
         print("list image models failed:", e)
-    names.sort(key=lambda n: ("pro" in n, "lite" not in n))
+    names = list(dict.fromkeys(names))
     layout = ("Portrait 9:16 YouTube Shorts thumbnail background. Keep the upper third dark, clean, "
                "and uncluttered for an Arabic title; place one large recognizable subject in the middle-lower area. "
                if vertical else
