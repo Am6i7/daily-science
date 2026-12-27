@@ -10,6 +10,7 @@ on:
       - 'thumbs.py'
       - 'requirements.txt'
       - '.github/workflows/publish.yml'
+      - '.github/workflows/preview.yml'
       - '.github/workflows/thumbs.yml'
       - '.github/workflows/thumbs-upload.yml'
       - 'tests/**'
