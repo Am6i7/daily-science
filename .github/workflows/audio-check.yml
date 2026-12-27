@@ -32,6 +32,9 @@ jobs:
               ffmpeg -hide_banner -i $f -vn -af silencedetect=noise=-35dB:d=0.5 -f null - 2>&1 \
                 | grep -oE 'silence_(start|end).*' | tee -a $R || true
               ffmpeg -v error -y -i $f -vn -ac 1 -b:a 48k audio/${id}_$n.mp3
+              ffprobe -v error -show_entries stream=codec_type,duration,nb_frames,sample_rate -of compact $f | tee -a $R
+              ffprobe -v error -select_streams a -show_entries packet=pts_time,duration_time -of csv=p=0 $f \
+                | awk -F, 'NR>1 && $1-e>0.05{n++; s+=$1-e; if(n<=40) printf "hole at %.2f len %.2f\n", e, $1-e} {e=$1+$2} END{printf "audio holes %d total %.2fs\n", n, s}' | tee -a $R
             done
           done
       - run: |
