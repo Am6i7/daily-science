@@ -428,9 +428,12 @@ def segment(h):
     if start + 4 > h.get("duration", 0):
         start = 0.0
     seg = cache / f"{h['id']}_{int(start)}.mp4"
-    sh(["ffmpeg", "-y", "-ss", f"{start:.2f}", "-i", str(raw), "-t", "6", "-an",
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", str(seg)])
-    return seg
+    for at in dict.fromkeys([start, 0.0]):  # اللقطة أقصر مما تقول بياناتها: نقص من أولها
+        sh(["ffmpeg", "-y", "-ss", f"{at:.2f}", "-i", str(raw), "-t", "6", "-an",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", str(seg)])
+        if seg.stat().st_size > 5000:
+            return seg
+    raise RuntimeError("empty clip")
 
 
 def frames_of(seg, vertical):
