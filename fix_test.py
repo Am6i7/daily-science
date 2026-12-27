@@ -1,20 +1,33 @@
-import os, re, json, subprocess, wave, pathlib, glob
-src = pathlib.Path("main_new.py").read_text(encoding="utf-8")
-g = {"os": os, "re": re, "json": json, "subprocess": subprocess, "wave": wave, "pathlib": pathlib}
-def grab(a, b): exec(src[src.index(a):src.index(b)], g)
-grab("def sh(a):", "def retry(")
-grab("# أطول سكتة نُبقيها", "gemini_voice = os.environ")
-grab("def audio_missing(", "def build_video(")
+import os, re, json, subprocess, wave, pathlib, glob, shutil
+def load(path):
+    src = pathlib.Path(path).read_text(encoding="utf-8")
+    g = {"os": os, "re": re, "json": json, "subprocess": subprocess, "wave": wave, "pathlib": pathlib, "shutil": shutil}
+    def grab(a, b): exec(src[src.index(a):src.index(b)], g)
+    grab("def sh(a):", "def retry(")
+    if "def tighten(" in src: grab("# أطول سكتة نُبقيها", "gemini_voice = os.environ")
+    grab("def ts(s):", "def chapters(")
+    g.update(FPS=30)
+    return g
+def pix(q, clips, vertical=False, say=""):
+    for c in clips:
+        subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","mandelbrot=s=1280x720:r=25","-t","3","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(c)],check=True)
 for n, f in enumerate(sorted(glob.glob("audio/*_long.mp3"))):
-    D = pathlib.Path(f"/tmp/t{n}"); D.mkdir()
-    g["sh"](["ffmpeg", "-y", "-i", f, "-ar", "44100", "-ac", "1", str(D / "voice.wav")])
-    g["tighten"](D / "voice.wav", [])
-    with wave.open(str(D / "voice.wav")) as w: L = w.getnframes() / w.getframerate()
-    g["sh"](["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30", "-t", f"{L:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(D / "full.mp4")])
-    ev = "".join(f"Dialogue: 0,0:{i//60:02d}:{i%60:02d}.00,0:{(i+1)//60:02d}:{(i+1)%60:02d}.00,D,,0,0,0,,{{\\fscx82\\t(0,120,\\fscx100)}}اختبار الترجمة {i}\n" for i in range(int(L)))
-    (D / "subs.ass").write_text("[Script Info]\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize\nStyle: D,Noto Naskh Arabic,64\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n" + ev, encoding="utf-8")
-    old = str(D / "old.mp4")
-    g["sh"](["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-i", str(D / "voice.wav"), "-filter_complex", f"[0:v]ass={D}/subs.ass[v];[1:a]loudnorm=I=-14:TP=-1.5:LRA=11[a]", "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "44100", old])
-    print(f"{f}: length {L:.1f}s | OLD missing {g['audio_missing'](old):.2f}s", flush=True)
-    g["mux"](D, str(D / "new.mp4"))
-    print(f"{f}: NEW missing {g['audio_missing'](str(D / 'new.mp4')):.2f}s", flush=True)
+    for tag, path in (("old", "main_old.py"), ("new", "main_new.py")):
+        g = load(path)
+        g["W"] = pathlib.Path(f"/tmp/{tag}{n}"); g["W"].mkdir(); g["pixabay"] = pix
+        def narrate(scenes, D):
+            full = D / "all.wav"
+            g["sh"](["ffmpeg","-y","-i",f,"-ar","44100","-ac","1",str(full)])
+            L = g["dur"](full) / len(scenes); out = []
+            for i in range(len(scenes)):
+                w = D / f"v{i}.wav"
+                g["sh"](["ffmpeg","-y","-i",str(full),"-ss",f"{i*L:.3f}","-to",f"{(i+1)*L:.3f}",str(w)])
+                out.append((w, [(k*0.5, k*0.5+0.4, "كلمة") for k in range(int(L*2))]))
+            return out
+        g["narrate"] = narrate
+        scenes = [{"narration": "x", "visual_query_en": "x", "outro": i == 10} for i in range(11)]
+        os.chdir(os.environ.get("GITHUB_WORKSPACE", "."))
+        final, _, total = g["build_video"](scenes, "long", 1280, 720, (64,5,80), 5, 4.0)
+        miss = lambda p: subprocess.run(["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=duration,nb_frames","-of","csv=p=0",str(p)],capture_output=True,text=True).stdout.strip()
+        d, k = map(float, miss(final).split(","))
+        print(f"{f} {tag}: video {total:.1f}s, audio missing {d - k*1024/44100:.2f}s, voice.wav {g['dur'](g['W']/'long'/'voice.wav'):.1f}s", flush=True)

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
-      - run: python3 fix_test.py 2>&1 | tail -30 > audio/fix_report.txt
+      - run: python3 fix_test.py 2>&1 | grep -v "^ " | tail -30 > audio/fix_report.txt
       - run: |
           git config user.name bot
           git config user.email bot@example.com
