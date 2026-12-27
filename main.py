@@ -4,7 +4,7 @@ import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave,
 from google import genai
 import edge_tts
 from voice_engine import synthesize_google_msa
-from media_qc import fit_frame_filter, validate_media_file, validate_short_payload
+from media_qc import fit_frame_filter, validate_media_file, validate_long_file, validate_short_payload
 from publishing import publish_pair
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -1235,7 +1235,7 @@ def short_video(sd):
         raise ValueError(
             f"Short duration {seconds:.1f}s exceeds the {SHORT_MAX_SECONDS:.0f}s channel quality limit"
         )
-    print(f"Short preflight passed: {seconds:.1f}s")
+    print(f"Short preflight passed: {seconds:.1f}s, 1080x1920, {pathlib.Path(path).stat().st_size / (1024 * 1024):.2f} MiB")
     return path
 
 
@@ -1246,8 +1246,8 @@ validate_short_payload(sd)
 # Build and validate BOTH outputs before the first YouTube upload.
 short_path = short_video(sd)
 long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
-long_seconds = validate_media_file(long_path)
-print(f"Long video preflight passed: {long_seconds:.1f}s")
+long_seconds = validate_long_file(long_path)
+print(f"Long video preflight passed: {long_seconds:.1f}s, 1280x720, {pathlib.Path(long_path).stat().st_size / (1024 * 1024):.2f} MiB")
 desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
         + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
 desc_en = None
