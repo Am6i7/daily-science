@@ -34,7 +34,10 @@ jobs:
           YTREFRESH: ${{ secrets.YTREFRESH }}
           PRIVACY: ${{ vars.PRIVACY }}
           GEMINIVOICE: ${{ vars.GEMINIVOICE }}
-          VOICEENGINE: ${{ vars.VOICEENGINE }}
+          VOICEENGINE: ${{ vars.VOICEENGINE || 'auto' }}
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ vars.AZURE_SPEECH_REGION }}
+          AZURE_SPEECH_VOICE: ${{ vars.AZURE_SPEECH_VOICE }}
       - if: always()  # نسخة للمراجعة، تُحذف تلقائيًا بعد أسبوع
         uses: actions/upload-artifact@v4
         with:
