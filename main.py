@@ -1123,8 +1123,8 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None, background_url=None, background_center=(0.5, 0.5),
-               background_mode=None):
+               vertical=False, subject=None, background_image=None, background_url=None,
+               background_center=(0.5, 0.5), background_mode=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -1152,7 +1152,17 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                                       int(size * 0.8), layout_engine=engine)
 
     img = None
-    if background_url:
+    if background_image:
+        try:
+            source_image = Image.open(background_image).convert("RGB")
+            img = ImageOps.fit(source_image, (W_, H_))
+            img = ImageEnhance.Contrast(img).enhance(1.08)
+            img = ImageEnhance.Color(img).enhance(1.12)
+            print("AI-selected video frame accepted:", background_image)
+        except Exception as e:
+            print("selected video frame unavailable:", type(e).__name__, str(e)[:150])
+            img = None
+    if img is None and background_url:
         try:
             import io
             for attempt in range(5):  # Wikimedia يرد 429 عند تتابع الطلبات
@@ -1401,17 +1411,84 @@ def queue_thumb(vid, path):
     print("thumbnail queued for", vid)
 
 
+def select_best_thumbnail_frame(video_path, topic, vertical=False):
+    """Extract candidate frames and ask a vision model to choose the clearest, most relevant one."""
+    video_path = pathlib.Path(video_path)
+    if not video_path.is_file():
+        print("thumbnail frame selection skipped: source video missing")
+        return None
+    try:
+        total = dur(video_path)
+        if total < 1:
+            return None
+    except Exception as e:
+        print("thumbnail frame duration unavailable:", str(e)[:120])
+        return None
+
+    folder = W / "thumbnail_candidates" / ("short" if vertical else "long")
+    folder.mkdir(parents=True, exist_ok=True)
+    candidate_count = min(18, max(6, int(total / 3)))
+    frames = []
+    width = 360 if vertical else 640
+    for i in range(candidate_count):
+        at = total * (i + 0.5) / candidate_count
+        frame = folder / f"candidate_{i:02d}.jpg"
+        try:
+            sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", str(video_path),
+                "-frames:v", "1", "-vf", f"scale={width}:-2:flags=lanczos", str(frame)])
+            if frame.is_file() and frame.stat().st_size > 5000:
+                frames.append(frame)
+        except Exception as e:
+            print("thumbnail candidate failed:", i, str(e)[:100])
+    if not frames:
+        return None
+
+    try:
+        from google.genai import types
+        parts = [
+            "You are selecting one YouTube thumbnail frame for a science video. "
+            f"Topic: {topic}. Choose the frame that most clearly and immediately communicates this exact topic. "
+            "Prefer one large, recognizable subject, a strong single focal point, clear lighting and visual contrast. "
+            "Reject blurry, dark, transitional, obstructed or confusing frames. "
+            "Do not choose a frame merely because it is colorful. "
+            "Return JSON only: {\"best\": integer index starting at 0}.",
+        ]
+        for i, frame in enumerate(frames):
+            parts.append(f"Candidate {i}:")
+            parts.append(types.Part.from_bytes(data=frame.read_bytes(), mime_type="image/jpeg"))
+        models = list(dict.fromkeys([m, "gemini-3.5-flash-lite", "gemini-2.5-flash"]))
+        for model in models:
+            try:
+                result = client.models.generate_content(
+                    model=model,
+                    contents=parts,
+                    config={"response_mime_type": "application/json"},
+                )
+                chosen = int(json.loads(result.text).get("best", -1))
+                if 0 <= chosen < len(frames):
+                    print("thumbnail frame selected:", chosen, "of", len(frames))
+                    return frames[chosen]
+            except Exception as e:
+                print("thumbnail frame ranking failed", model, str(e)[:120])
+    except Exception as e:
+        print("thumbnail frame ranking unavailable:", str(e)[:150])
+    return None
+
+
 def thumbnail():
     queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in d["scenes"][:3]]
+    frame = select_best_thumbnail_frame(LONG / "full.mp4", d["topic"])
     return make_thumb(d.get("thumb_text") or d["title"],
                       art_prompt=d.get("thumb_art_prompt"), accent=d.get("thumb_accent"),
-                      photo_query=queries, subject=d["topic"])
+                      photo_query=queries, subject=d["topic"], background_image=frame)
 
 
 def short_thumbnail(sd):
     queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in sd["scenes"][:3]]
+    frame = select_best_thumbnail_frame(W / "short" / "full.mp4", d["topic"], vertical=True)
     return make_thumb(sd.get("thumb_text") or d.get("thumb_text") or d["title"], out="thumb_short.jpg",
-                      accent=d.get("thumb_accent"), photo_query=queries, vertical=True, subject=d["topic"])
+                      accent=d.get("thumb_accent"), photo_query=queries, vertical=True,
+                      subject=d["topic"], background_image=frame)
 
 
 def short_video(sd):
