@@ -937,8 +937,9 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     short = tag == "short"
     if short and abs((w / max(h, 1)) - (9 / 16)) > 0.015:
         raise ValueError("Shorts must be rendered full-bleed at a 9:16 aspect ratio")
+    cut = min(float(cut), 2.8)  # no visual segment may remain unchanged for more than 2.8s
     if short:
-        cut = min(float(cut), 2.5)
+        cut = min(cut, 2.5)
     events, starts, videos, audios, t0 = [], [], [], [], 0.0
     sfx_times = []
     parts = [(raw, tighten(raw, timed, SHORT_PAUSE if short else PAUSE)) for raw, timed in narrate(scenes, D)]
