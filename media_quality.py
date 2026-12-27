@@ -25,24 +25,52 @@ def _words(text: str) -> int:
     return len(str(text or "").split())
 
 
+def _plain_text(text: str) -> str:
+    text = re.sub(r"[\u064B-\u0652\u0670\u0640]", "", str(text or ""))
+    text = text.translate(str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي"}))
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _sentences(text: str) -> list[str]:
+    return [part.strip() for part in re.split(r"[.!؟?؛\n]+", str(text or "")) if part.strip()]
+
+
+def _repeated_sentence_errors(groups: list[tuple[str, list[dict[str, Any]]]]) -> list[str]:
+    errors: list[str] = []
+    for label, scenes in groups:
+        seen: dict[str, int] = {}
+        for scene_index, scene in enumerate(scenes, 1):
+            for sentence in _sentences(scene.get("narration", "")):
+                normalized = _plain_text(sentence)
+                if _words(normalized) < 5:
+                    continue
+                if normalized in seen:
+                    errors.append(
+                        f"{label}: جملة مكررة في المشهدين {seen[normalized]} و{scene_index}"
+                    )
+                else:
+                    seen[normalized] = scene_index
+    return errors
+
+
 def _weak_opening(narration: str) -> str | None:
-    """يعيد سبب ضعف الجملة الأولى في الـShort، أو None."""
-    plain = re.sub(r"[\u064B-\u0652\u0670\u0640]", "", str(narration or "")).strip()
-    first = re.split(r"[.!؟?؛]", plain, maxsplit=1)[0].strip()
-    if len(first.split()) > 9:
-        return "أول جملة في الـShort يجب ألا تزيد عن 8 كلمات"
-    if re.match(r"(هل (تعلم|تعرف|تصدق)|تخيل|في هذا|مرحبا|اليوم)(\s|[،,:]|$)", first):
-        return "أول جملة في الـShort تبدأ بتمهيد؛ ابدأ بالحقيقة المدهشة مباشرة"
+    """Require a direct, compact opening sentence of four to six words."""
+    plain = _plain_text(narration)
+    first = _sentences(plain)[0] if _sentences(plain) else plain
+    count = _words(first)
+    if not 4 <= count <= 6:
+        return f"أول جملة في الـShort يجب أن تكون 4–6 كلمات؛ الحالية {count}"
+    if re.match(
+        r"(مرحبا|مرحباً|اهلا|أهلا|السلام عليكم|اليوم|في هذا|في هذه|هل تعلم|هل تعرف|"
+        r"هل تصدق|تخيل|تخيّل|لنبدأ|دعونا)",
+        first,
+    ):
+        return "افتتاح الـShort يحتوي تحية أو مقدمة؛ ابدأ بالسؤال أو الحقيقة مباشرة"
     return None
 
 
 def audit_script(data: dict[str, Any]) -> dict[str, Any]:
-    """Validate content constraints already promised by prompt.txt.
-
-    errors: the script is unusable and must not be published.
-    fixable: misses a prompt target; main.py asks the model to repair it, but it
-    never costs the channel the day's video.
-    """
+    """Strict pre-TTS gate for script length, hook, repetition and packaging."""
     errors: list[str] = []
     warnings: list[str] = []
     fixable: list[str] = []
@@ -60,14 +88,17 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
         errors.append("وصف الفيديو مفقود")
     if not str(data.get("topic") or "").strip():
         errors.append("موضوع الفيديو مفقود")
+    if data.get("format") not in {"what_if", "unusual_creature", "myth_busting", "everyday_technology"}:
+        fixable.append("اختر نمطًا واحدًا من الأنماط العلمية الأربعة المعتمدة")
     if len(scenes) < 6 or len(scenes) > 14:
         errors.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")
     elif not 8 <= len(scenes) <= 10:
         fixable.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")
     if long_words < 180 or long_words > 500:
-        errors.append(f"عدد كلمات الفيديو الطويل يجب أن يكون 300–380؛ الحالي {long_words}")
+        errors.append(f"عدد كلمات الفيديو الطويل خارج النطاق القابل للإصلاح؛ الحالي {long_words}")
     elif not 300 <= long_words <= 380:
         fixable.append(f"عدد كلمات سرد الفيديو الطويل يجب أن يكون 300–380؛ الحالي {long_words}")
+
     sources = len(data.get("sources") or [])
     if sources == 0:
         errors.append("يلزم إدراج مصدرين علميين على الأقل")
@@ -75,9 +106,13 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
         fixable.append("يلزم إدراج مصدرين علميين على الأقل")
     if not 8 <= len(data.get("tags") or []) <= 15:
         fixable.append("عدد الوسوم يجب أن يكون 8–15")
+
     thumb_text = str(data.get("thumb_text") or "").strip()
-    if thumb_text and not 2 <= _words(thumb_text) <= 4:
-        warnings.append("نص الصورة المصغرة لا يتكون من 2–4 كلمات")
+    if not 2 <= _words(thumb_text) <= 3:
+        fixable.append("نص الصورة المصغرة يجب أن يتكون من كلمتين إلى 3 كلمات")
+    elif _plain_text(thumb_text) in _plain_text(data.get("title", "")):
+        fixable.append("نص الصورة المصغرة يكرر جزءًا من العنوان؛ اجعله مكمّلًا لا نسخة منه")
+
     for i, scene in enumerate(scenes, 1):
         if not isinstance(scene, dict) or not str(scene.get("narration") or "").strip():
             errors.append(f"سرد المشهد الطويل {i} مفقود")
@@ -91,17 +126,31 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
             errors.append(f"الشورت يجب أن يكون 4 مشاهد و55–70 كلمة؛ الحالي {len(short_scenes)} و{short_words}")
         elif len(short_scenes) != 4 or not 55 <= short_words <= 70:
             fixable.append(f"الشورت يجب أن يكون 4 مشاهد و55–70 كلمة؛ الحالي {len(short_scenes)} مشاهد و{short_words} كلمة")
+
         short_title = str(short.get("title") or "").replace("#Shorts", "").strip()
         if not short_title:
             fixable.append("عنوان الشورت مفقود")
         elif len(short_title) > 60:
             fixable.append("عنوان الشورت يتجاوز 60 حرفًا قبل وسم Shorts")
+
         opening = short_scenes[0].get("narration") if isinstance(short_scenes[0], dict) else ""
         if weak := _weak_opening(opening):
             fixable.append(weak)
+
         hook = str(short.get("hook_text") or "").strip()
-        if hook and not 2 <= _words(hook) <= 4:
-            warnings.append("عبارة افتتاح الشورت لا تتكون من 2–4 كلمات")
+        if not 4 <= _words(hook) <= 6:
+            fixable.append("Hook الشورت يجب أن يتكون من 4–6 كلمات")
+
+        short_thumb = str(short.get("thumb_text") or "").strip()
+        if not 2 <= _words(short_thumb) <= 3:
+            fixable.append("نص صورة الشورت المصغرة يجب أن يتكون من كلمتين إلى 3 كلمات")
+        elif _plain_text(short_thumb) in _plain_text(short_title):
+            fixable.append("نص صورة الشورت يكرر العنوان؛ استخدم عبارة تكمله")
+
+        last_narration = str(short_scenes[-1].get("narration") or "") if isinstance(short_scenes[-1], dict) else ""
+        if not re.search(r"[؟?][\s\"'»)]*$", last_narration):
+            fixable.append("آخر جملة في الشورت يجب أن تنتهي بسؤال ذكي يدعو للتعليق")
+
         for i, scene in enumerate(short_scenes, 1):
             if not isinstance(scene, dict) or not str(scene.get("narration") or "").strip():
                 errors.append(f"سرد مشهد الشورت {i} مفقود")
@@ -112,10 +161,12 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
     else:
         fixable.append("سيناريو الشورت غير موجود")
 
+    errors.extend(_repeated_sentence_errors([("الفيديو الطويل", scenes), ("الشورت", short_scenes)]))
+
     return {
         "kind": "script",
         "blocking": True,
-        "passed": not errors,
+        "passed": not errors and not fixable,
         "errors": errors,
         "warnings": warnings + fixable,
         "fixable": fixable,
@@ -124,11 +175,14 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
             "longWordCount": long_words,
             "shortSceneCount": len(short_scenes),
             "shortWordCount": short_words,
-            "sourceCount": len(data.get("sources") or []),
+            "sourceCount": sources,
             "tagCount": len(data.get("tags") or []),
+            "shortHookWordCount": _words(short.get("hook_text", "")),
+            "thumbnailTextWordCount": _words(thumb_text),
         },
         "limitations": [
-            "الفحص لا يثبت صحة الادعاءات العلمية أو صحة المصادر؛ يلزم تدقيق علمي للمراجع والمضمون.",
+            "الفحص الآلي يكتشف الجمل المكررة حرفيًا بعد تطبيع التشكيل وبعض اختلافات الهمزات، ولا يضمن اكتشاف كل إعادة صياغة معنوية.",
+            "الفحص لا يثبت صحة الادعاءات العلمية أو المصادر؛ يلزم تدقيق علمي للمراجع والمضمون.",
             "عدّ الكلمات آلي بحسب المسافات وقد يختلف عن عدّ الكلمات اللغوي.",
         ],
     }
@@ -220,7 +274,7 @@ def audit_media(path: str | Path, kind: str) -> dict[str, Any]:
     if duration is None or duration <= 0:
         errors.append("مدة الملف غير صالحة")
     else:
-        low, high = (12, 90) if kind == "short" else (45, 420)
+        low, high = (25, 35) if kind == "short" else (45, 420)
         if not low <= duration <= high:
             errors.append(f"مدة {kind} يجب أن تكون بين {low} و{high} ثانية؛ الحالية {duration:.1f}")
         elif kind == "short" and duration > 60:
@@ -228,8 +282,8 @@ def audit_media(path: str | Path, kind: str) -> dict[str, Any]:
     if video:
         width, height = int(video.get("width") or 0), int(video.get("height") or 0)
         if kind == "short":
-            if width < 720 or height < 1280 or height <= width:
-                errors.append(f"الشورت ليس عموديًا بالدقة المطلوبة (720×1280 على الأقل): {width}×{height}")
+            if width < 720 or height < 1280 or abs((width / max(height, 1)) - (9 / 16)) > 0.015:
+                errors.append(f"الشورت يجب أن يكون عموديًا بنسبة 9:16 (720×1280 على الأقل): {width}×{height}")
         elif width < 1280 or height < 720 or width <= height:
             errors.append(f"الفيديو الطويل ليس أفقيًا بالدقة المطلوبة (1280×720 على الأقل): {width}×{height}")
         fps = metrics.get("fps")
