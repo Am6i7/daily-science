@@ -819,7 +819,9 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         sh(["ffmpeg", "-y", "-i", str(raw), "-af", "apad", "-t", f"{L:.5f}", str(aw)])
         audios.append(f"file '{aw.name}'")
 
-        n = max(1, round(L / cut))
+        # المشاهدون يبدأون المغادرة بين الثانية 6 و12: لقطات أسرع في افتتاح الـShort
+        step = cut * 0.6 if tag == "short" and i == 0 else cut
+        n = max(1, round(L / step))
         clips = [D / f"c{i}_{j}.mp4" for j in range(n)]
         pixabay(sc["visual_query_en"], clips, vertical=h > w, say=sc["narration"])
         for j, c in enumerate(clips):
