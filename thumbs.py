@@ -6,7 +6,8 @@ out = pathlib.Path("thumbs")
 
 if sys.argv[1] == "render":
     import requests
-    g = {"re": re, "requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess, "ai_art": None}
+    g = {"re": re, "requests": requests, "json": json, "random": random, "os": os, "subprocess": subprocess,
+         "ai_art": None, "THUMBNAIL_RENDER_ONLY": True}
     src = open("main.py", encoding="utf-8").read()
     for n in ast.parse(src).body:  # نستعير دالتي الصورة من main.py دون تشغيله
         if getattr(n, "name", "") in ("make_thumb", "pixabay_photo", "best_photo", "nasa_photos", "ai_art") or any(
@@ -64,26 +65,27 @@ else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في
     yt = build("youtube", "v3", credentials=Credentials(
         None, refresh_token=os.environ["YTREFRESH"], client_id=os.environ["YTCLIENTID"],
         client_secret=os.environ["YTCLIENTSECRET"], token_uri="https://oauth2.googleapis.com/token"))
-    limit_file = pathlib.Path(".thumbnail-upload-limit")
-    try:
-        limit = int(limit_file.read_text(encoding="utf-8").strip()) if limit_file.exists() else 3
-    except ValueError:
-        raise SystemExit("invalid .thumbnail-upload-limit; expected an integer")
-    limit = max(1, min(limit, 3))
-    left, failed = list(ids), 0
-    for vid in ids[:limit]:  # نترك متسعًا لصور الفيديو اليومي
+    # Upload exactly one image per call; the workflow invokes this sequentially.
+    left, failed, limited = list(ids), 0, False
+    for vid in ids[:1]:
         try:
-            yt.thumbnails().set(videoId=vid,
-                                media_body=MediaFileUpload(f"thumbs_approved/{vid}.jpg")).execute()
+            image_path = pathlib.Path(f"thumbs_approved/{vid}.jpg")
+            if not image_path.is_file():
+                raise FileNotFoundError(f"missing approved image: {image_path}")
+            yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(image_path))).execute()
         except HttpError as e:
             print("failed", vid, str(e)[:300])
-            if e.resp.status == 429:  # بلغنا الحد: الباقي غدًا
+            if e.resp.status == 429:
+                limited = True
                 break
+            failed += 1
+            continue
+        except Exception as e:
+            print("failed", vid, type(e).__name__, str(e)[:200])
             failed += 1
             continue
         left.remove(vid)
         print("uploaded", vid)
     pending.write_text("".join(v + "\n" for v in left))
-    limit_file.unlink(missing_ok=True)  # حدّ مؤقت لمهمة واحدة فقط
     print("still pending:", len(left))
-    raise SystemExit(1 if failed else 0)
+    raise SystemExit(75 if limited else 1 if failed else 0)
