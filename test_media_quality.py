@@ -70,11 +70,29 @@ class ScriptQualityTests(unittest.TestCase):
     def test_short_narration_is_repairable_not_blocking(self):
         # the 2026-12-27 run produced 243 words: it must be repaired, not lose the day
         payload = valid_payload()
-        for scene in payload["scenes"]:
-            scene["narration"] = " ".join(["معلومة"] * 27)
+        for i, scene in enumerate(payload["scenes"]):
+            scene["narration"] = " ".join([f"معلومة{i}"] * 27)
         result = audit_script(payload)
-        self.assertTrue(result["passed"], result["errors"])
+        self.assertFalse(result["passed"])
         self.assertTrue(result["fixable"])
+
+    def test_duplicate_sentences_are_blocked(self):
+        payload = valid_payload()
+        payload["scenes"][1]["narration"] = payload["scenes"][0]["narration"]
+        result = audit_script(payload)
+        self.assertTrue(any("جملة مكررة" in item for item in result["errors"]))
+
+    def test_last_short_sentence_must_be_a_comment_question(self):
+        payload = valid_payload()
+        payload["short"]["scenes"][-1]["narration"] = "هذه نهاية لا تطرح سؤالًا على الجمهور."
+        result = audit_script(payload)
+        self.assertTrue(any("سؤال ذكي" in item for item in result["fixable"]))
+
+    def test_thumbnail_phrase_must_not_repeat_the_title(self):
+        payload = valid_payload()
+        payload["thumb_text"] = "كيف يعيش"
+        result = audit_script(payload)
+        self.assertTrue(any("يكرر جزءًا من العنوان" in item for item in result["fixable"]))
 
     def test_truncated_script_is_blocked(self):
         payload = valid_payload()
