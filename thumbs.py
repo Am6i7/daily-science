@@ -99,7 +99,7 @@ else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في
                     description = snippet.get("description", "")
                     marker = "مصدر الصورة المصغّرة:"
                     if marker not in description:
-                        snippet["description"] = (description.rstrip() + "\\n\\n" + credit)[:4900]
+                        snippet["description"] = (description.rstrip() + "\n\n" + credit)[:4900]
                         body_snippet = {
                             "title": snippet["title"],
                             "description": snippet["description"],
