@@ -1,0 +1,90 @@
+runs: 52084073866
+51924303629
+=== run 52084073866 2026-12-27T08:52:09Z b40dbfb
+2026-12-27T09:13:38.2864084Z aligned 219/246 words
+2026-12-27T09:13:38.2864987Z voice: gemini-3.8-flash-tts (attempt 1/2)
+2026-12-27T09:13:38.2878675Z long video uploaded: eikzL2RInVw
+2026-12-27T09:13:38.2890727Z thumbnail failed: <HttpError 429 when requesting https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=eikzL2RInVw&alt=json&uploadType=media returned "The user has uploaded too many thumbnails recently. Please try the request again later.". Details: "[{'message': 'The user has uploaded too many thumbnails recently. Please try the request again later.', 'domain': 'youtube.thumbnail', 'reason': 'uploadRateLimitExceeded'}]">
+2026-12-27T09:13:38.2894401Z aligned 47/58 words
+2026-12-27T09:13:38.2894950Z voice: gemini-3.8-flash-tts (attempt 1/2)
+2026-12-27T09:13:38.2904135Z short uploaded: KHopiRCFl3c
+2026-12-27T09:13:38.2907211Z short thumbnail failed: <HttpError 429 when requesting https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=KHopiRCFl3c&alt=json&uploadType=media returned "The user has uploaded too many thumbnails recently. Please try the request again later.". Details: "[{'message': 'The user has uploaded too many thumbnails recently. Please try the request again later.', 'domain': 'youtube.thumbnail', 'reason': 'uploadRateLimitExceeded'}]">
+2026-12-27T09:13:38.6448153Z With the provided path, there will be 4 files uploaded
+2026-12-27T09:13:41.3055343Z SHA256 digest of uploaded artifact zip is d3e3ed840da36aa85455936f57cae31280e6d46d993e6a8be195f7a4e04a72a2
+2026-12-27T09:13:41.7088895Z Artifact review-copy has been successfully uploaded! Final size is 61562006 bytes. Artifact ID is 17966751903
+--- final_long duration=130.982993
+silence_start: 4.934603
+silence_end: 5.747007 | silence_duration: 0.812404
+silence_start: 13.044036
+silence_end: 14.177982 | silence_duration: 1.133946
+silence_start: 26.339342
+silence_end: 27.606621 | silence_duration: 1.267279
+silence_start: 50.234875
+silence_end: 50.771565 | silence_duration: 0.536689
+silence_start: 59.470068
+silence_end: 60.235805 | silence_duration: 0.765737
+silence_start: 62.816259
+silence_end: 63.782313 | silence_duration: 0.966054
+silence_start: 71.256122
+silence_end: 71.850045 | silence_duration: 0.593923
+silence_start: 75.77805
+silence_end: 76.914785 | silence_duration: 1.136735
+silence_start: 102.320272
+silence_end: 102.956054 | silence_duration: 0.635782
+silence_start: 107.622698
+silence_end: 108.554535 | silence_duration: 0.931837
+silence_start: 117.212948
+silence_end: 117.756916 | silence_duration: 0.543968
+silence_start: 124.124739
+silence_end: 125.608141 | silence_duration: 1.483401
+silence_start: 129.224331
+silence_end: 130.986576 | silence_duration: 1.762245
+--- final_short duration=35.300000
+silence_start: 4.57288
+silence_end: 6.431905 | silence_duration: 1.859025
+silence_start: 13.808866
+silence_end: 15.234671 | silence_duration: 1.425805
+silence_start: 23.446009
+silence_end: 24.761882 | silence_duration: 1.315873
+silence_start: 30.190998
+silence_end: 30.699342 | silence_duration: 0.508345
+=== run 51924303629 2026-12-26T08:51:37Z 40fcb1c
+2026-12-26T09:06:21.1812567Z aligned 221/248 words
+2026-12-26T09:06:21.1812980Z voice: gemini-3.8-flash-tts (attempt 1/2)
+2026-12-26T09:06:21.1822129Z long video uploaded: CTvFyv-HTxE
+2026-12-26T09:06:21.1830890Z aligned 32/39 words
+2026-12-26T09:06:21.1831282Z voice: gemini-3.8-flash-tts (attempt 1/2)
+2026-12-26T09:06:21.1835275Z short uploaded: pBIoldC4A5s
+2026-12-26T09:06:21.6342243Z With the provided path, there will be 4 files uploaded
+2026-12-26T09:06:24.1734468Z SHA256 digest of uploaded artifact zip is 544590f1a26fb3199df56af619fdc7745b11b582e9ac241c73b4f358c1c8d503
+2026-12-26T09:06:24.4857232Z Artifact review-copy has been successfully uploaded! Final size is 72668033 bytes. Artifact ID is 17903338072
+--- final_long duration=131.693991
+silence_start: 13.018118
+silence_end: 14.067755 | silence_duration: 1.049637
+silence_start: 27.982358
+silence_end: 29.118526 | silence_duration: 1.136168
+silence_start: 44.503129
+silence_end: 45.091361 | silence_duration: 0.588231
+silence_start: 77.138821
+silence_end: 78.177143 | silence_duration: 1.038322
+silence_start: 97.310023
+silence_end: 97.990249 | silence_duration: 0.680227
+silence_start: 102.823968
+silence_end: 103.489524 | silence_duration: 0.665556
+silence_start: 107.598231
+silence_end: 109.054649 | silence_duration: 1.456417
+silence_start: 113.757075
+silence_end: 114.347211 | silence_duration: 0.590136
+silence_start: 119.582608
+silence_end: 120.243401 | silence_duration: 0.660794
+silence_start: 124.755125
+silence_end: 126.062744 | silence_duration: 1.307619
+silence_start: 129.958413
+silence_end: 131.711111 | silence_duration: 1.752698
+--- final_short duration=21.600000
+silence_start: 3.651111
+silence_end: 4.614059 | silence_duration: 0.962948
+silence_start: 10.76873
+silence_end: 11.301519 | silence_duration: 0.532789
+silence_start: 15.15195
+silence_end: 16.258798 | silence_duration: 1.106848
