@@ -23,6 +23,19 @@
 7. Do not change upload time based on the current report: only four of the last fourteen reporting days contained recent long-form data, and the Studio audience-online report was unavailable because the browser extension was disconnected.
 8. Run a two-week controlled test for opening style, not a simultaneous change to voice, thumbnail, length and posting time. Compare engaged views, average percentage viewed, subscribers per 1,000 views, long-form average view duration and CTR where Studio impressions are available.
 
+
+## Latest YouTube Studio snapshot
+
+**Retrieved:** 2026-12-27 via the connected vidIQ/YouTube Studio analytics integration.  
+**Complete-day window:** 2026-11-27 through 2026-12-26.
+
+| Format | Views | Engaged views | Watch time | Average view duration |
+|---|---:|---:|---:|---:|
+| Shorts | 4,914 | 3,013 | 1,437 minutes | 24 seconds |
+| Long-form (video on demand) | 75 | 52 | 44 minutes | 47 seconds |
+
+These totals are a separate 30-day Studio report. They do not include CTR, impressions, retention curves, swipe-away rate, or video-level diagnostics; do not infer those metrics from this table. The full vidIQ channel-audit report was unavailable at retrieval time because the connected account had only 5 credits remaining and that audit costs 10 credits (no credits were charged for the failed attempt).
+
 ## Measurement cautions
 
 The audit's periods are incomplete and YouTube reporting can lag. Thumbnail impressions/CTR, Shorts stayed-to-watch versus swiped-away, and audience online times were not available in this audit. The separate Studio browser-extension report could not run because no connected browser extension was found. No claim here predicts future views or subscribers.
