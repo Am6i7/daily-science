@@ -17,7 +17,21 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install google-api-python-client google-auth
-      - run: python -u thumbs.py upload
+      - name: Upload thumbnails one at a time
+        run: |
+          set +e
+          for attempt in $(seq 1 7); do
+            before=$(grep -c . thumbs_pending.txt 2>/dev/null || true)
+            [ "$before" -gt 0 ] || break
+            python -u thumbs.py upload
+            status=$?
+            after=$(grep -c . thumbs_pending.txt 2>/dev/null || true)
+            if [ "$status" -eq 75 ] || [ "$status" -ne 0 ] || [ "$after" -ge "$before" ]; then
+              echo "Stopping safely; remaining queue: $after"
+              break
+            fi
+            sleep 8
+          done
         env:
           YTCLIENTID: ${{ secrets.YTCLIENTID_EDIT }}
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET_EDIT }}
