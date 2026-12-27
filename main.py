@@ -4,7 +4,7 @@ import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave,
 from google import genai
 import edge_tts
 from voice_engine import synthesize_google_msa
-from media_qc import fit_frame_filter, validate_media_file, validate_long_file, validate_short_payload
+from media_qc import ass_style_line, fit_frame_filter, validate_media_file, validate_long_file, validate_short_payload
 from publishing import publish_pair
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -421,14 +421,15 @@ def frames_of(seg, vertical):
     return pics
 
 
-photos = {True: [], False: []}  # مقاطع الصور المصنوعة لكل اتجاه
+photos = {True: {}, False: {}}  # صور منفصلة لكل موضوع ولكل اتجاه
 used_photos = {True: set(), False: set()}
 MAX_PHOTOS = 8
 
 
 def photo_segment(subject, vertical):
-    """صورة حقيقية للموضوع بدل لقطة لا علاقة لها، وصورة جديدة كل مرة. الحركة تضاف عند التركيب."""
-    made = photos[vertical]
+    """لا يعيد استخدام صورة من موضوع مختلف إذا تعذر العثور على صورة جديدة."""
+    key = re.sub(r"[^a-z0-9]+", "_", str(subject).lower()).strip("_")[:36] or "subject"
+    made = photos[vertical].setdefault(key, [])
     photo = None
     if len(made) < MAX_PHOTOS:
         try:
@@ -437,12 +438,13 @@ def photo_segment(subject, vertical):
             print("photo fallback failed:", str(e)[:100])
     if photo is None:
         return random.choice(made) if made else None
-    seg = W / f"photo_{int(vertical)}_{len(made)}.mp4"
-    if photo:
-        photo.save(W / "photo.jpg", quality=95)
-        sh(["ffmpeg", "-y", "-loop", "1", "-i", str(W / "photo.jpg"), "-t", "6", "-r", str(FPS),
-            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
-            "-c:v", "libx264", "-preset", "ultrafast", str(seg)])
+    index = len(made)
+    source = W / f"photo_{int(vertical)}_{key}_{index}.jpg"
+    seg = W / f"photo_{int(vertical)}_{key}_{index}.mp4"
+    photo.save(source, quality=95)
+    sh(["ffmpeg", "-y", "-loop", "1", "-i", str(source), "-t", "6", "-r", str(FPS),
+        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
+        "-c:v", "libx264", "-preset", "ultrafast", str(seg)])
     made.append(seg)
     return seg
 
@@ -516,12 +518,8 @@ def pixabay(q, outs, vertical=False, say=""):
         added += 1
     if added:
         print(f"clips: added {added} photos of", subject)
-    if not segs:  # آخر حل حتى لا يضيع فيديو اليوم
-        pool = best([(subject, "all"), (q, "all"), ("science", "all")], need, set())
-        segs = [seg for h in pool if (seg := cut(h))]
-        print("clips: nothing verified, using search results for", subject)
     if not segs:
-        raise RuntimeError("no clip found")
+        raise RuntimeError("no verified clip or subject-matched photo fallback is available")
 
     for i, out in enumerate(outs):
         shutil.copy(segs[i % len(segs)], out)
@@ -629,6 +627,8 @@ def silent_gaps(path, limit=2.5):
     """مدد الفراغات الصامتة الأطول من limit ثانية داخل التسجيل."""
     r = subprocess.run(["ffmpeg", "-i", str(path), "-af", f"silencedetect=noise=-40dB:d={limit}",
                         "-f", "null", "-"], capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"ffmpeg silence detection failed for {Path(path).name}")
     return re.findall(r"silence_duration: ([\d.]+)", r.stderr)
 
 
@@ -724,12 +724,11 @@ def ass_file(path, events, w, h, style):
     size, outline, margin = style
     fmt = ("Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,"
            "BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding")
-    base = "Noto Naskh Arabic,{},{},&H00000000,&H80000000,-1,1,{},2,{},60,60,{},-1"
     head = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0", "",
         "[V4+ Styles]", fmt,
-        "Style: Sub," + base.format(size, "&H00FFFFFF", outline, 2, margin),
-        "Style: Hook," + base.format(int(size * 1.35), "&H0000DDFF", outline + 2, 8, 260), "",
+        "Style: " + ass_style_line("Sub", size, "&H00FFFFFF", outline, 2, 2, margin),
+        "Style: " + ass_style_line("Hook", int(size * 1.35), "&H0000DDFF", outline + 2, 8, 8, 260), "",
         "[Events]", "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
     ]
     body = [f"Dialogue: 0,{ts(a)},{ts(b)},{st},,0,0,0,,{text}" for a, b, st, text in events]
@@ -758,7 +757,10 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     D = W / tag
     D.mkdir(exist_ok=True)
     events, starts, videos, audios, t0 = [], [], [], [], 0.0
-    for i, (sc, (raw, timed)) in enumerate(zip(scenes, narrate(scenes, D))):
+    voice_segments = narrate(scenes, D)
+    if len(voice_segments) != len(scenes):
+        raise RuntimeError(f"voice segment count mismatch: {len(voice_segments)} for {len(scenes)} scenes")
+    for i, (sc, (raw, timed)) in enumerate(zip(scenes, voice_segments)):
         aw = D / f"p{i}.wav"
         voice = dur(raw)
         # شاشة النهاية 6 ثوانٍ على الأقل، لتتسع لزر الاشتراك الذي يضاف من يوتيوب
@@ -943,7 +945,7 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None, video_path=None):
+               vertical=False, subject=None, video_path=None, allow_video_frame_fallback=True):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -992,9 +994,11 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             except Exception as e:
                 print("photo error:", e)
     if img is None:
+        if not allow_video_frame_fallback:
+            raise RuntimeError("no suitable thumbnail image found; video-frame fallback is disabled")
         source_video = pathlib.Path(video_path) if video_path else LONG / "full.mp4"
         if not source_video.is_file():
-            source_video = LONG / "full.mp4"
+            raise RuntimeError("no suitable thumbnail image found and no rendered video is available")
         total = dur(source_video)
         best, best_score = None, -1
         for k in range(8):
@@ -1074,10 +1078,12 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                 dr.text(pos, t, font=font, fill=col, stroke_width=bold, stroke_fill=col, **rtl)
                 x -= wd + width(" ", font)
 
-    for quality in (92, 85, 75, 65):
-        img.save(out, "JPEG", quality=quality)
+    for quality in (92, 85, 75, 65, 55, 45, 35):
+        img.save(out, "JPEG", quality=quality, optimize=True)
         if os.path.getsize(out) < 2_000_000:
             break
+    if os.path.getsize(out) >= 2_000_000:
+        raise RuntimeError("thumbnail remains over the 2 MB upload limit after compression")
     return out
 
 
