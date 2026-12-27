@@ -1,68 +1,343 @@
 {
- "proto0": {
-  "title": "File:Reconstruction of Prototaxites loganii.tif",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Reconstruction_of_Prototaxites_loganii.tif/lossy-page1-960px-Reconstruction_of_Prototaxites_loganii.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Reconstruction_of_Prototaxites_loganii.tif",
-  "license": "CC BY-SA 3.0",
-  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Retallack&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Retallack (page does not exist)\">Retallack</a>",
+ "sprite20": {
+  "title": "File:Sprites-Argentina-2014-02-02.png",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Sprites-Argentina-2014-02-02.png/960px-Sprites-Argentina-2014-02-02.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sprites-Argentina-2014-02-02.png",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Welias&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Welias (page does not exist)\">Welias</a>",
   "size": [
-   1464,
-   6162
+   1390,
+   913
   ]
  },
- "proto1": {
-  "title": "File:Silurian age landscape by Vishchun.jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Silurian_age_landscape_by_Vishchun.jpg/960px-Silurian_age_landscape_by_Vishchun.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Silurian_age_landscape_by_Vishchun.jpg",
-  "license": "CC BY 3.0",
-  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:%D0%92%D1%96%D1%89%D1%83%D0%BD\" title=\"User:Віщун\">Віщун</a>",
+ "sprite21": {
+  "title": "File:Red Sprites from the ISS (53791152564).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Red_Sprites_from_the_ISS_%2853791152564%29.jpg/960px-Red_Sprites_from_the_ISS_%2853791152564%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Red_Sprites_from_the_ISS_(53791152564).jpg",
+  "license": "Public domain",
+  "artist": "NASA/JSC/ESRS/Matthew Dominick/<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/semeion/\">Simeon Schmauß</a>",
   "size": [
-   3840,
-   2160
+   8256,
+   5504
+  ]
+ },
+ "sprite22": {
+  "title": "File:Midsummer Night Brings Sprites.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Midsummer_Night_Brings_Sprites.jpg/960px-Midsummer_Night_Brings_Sprites.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Midsummer_Night_Brings_Sprites.jpg",
+  "license": "CC BY 4.0",
+  "artist": "P. Horálek/ESO",
+  "size": [
+   9000,
+   4847
+  ]
+ },
+ "sprite23": {
+  "title": "File:Sprites at Paranal Observatory (potw1505c).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Sprites_at_Paranal_Observatory_%28potw1505c%29.jpg/960px-Sprites_at_Paranal_Observatory_%28potw1505c%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sprites_at_Paranal_Observatory_(potw1505c).jpg",
+  "license": "CC BY 4.0",
+  "artist": "P. Horálek/ESO",
+  "size": [
+   5787,
+   3661
+  ]
+ },
+ "sprite24": {
+  "title": "File:Sprites at Paranal Observatory (potw1505c).tiff",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Sprites_at_Paranal_Observatory_%28potw1505c%29.tiff/lossy-page1-960px-Sprites_at_Paranal_Observatory_%28potw1505c%29.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sprites_at_Paranal_Observatory_(potw1505c).tiff",
+  "license": "CC BY 4.0",
+  "artist": "P. Horálek/ESO",
+  "size": [
+   5787,
+   3661
+  ]
+ },
+ "sprite25": {
+  "title": "File:Sprites in stack of images from GMN camera.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Sprites_in_stack_of_images_from_GMN_camera.jpg/960px-Sprites_in_stack_of_images_from_GMN_camera.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sprites_in_stack_of_images_from_GMN_camera.jpg",
+  "license": "CC0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Nikola\" title=\"User:Nikola\">Nikola</a>",
+  "size": [
+   1280,
+   720
+  ]
+ },
+ "sprite26": {
+  "title": "File:Time-lapse Thunderstorm (iss071e170351).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Time-lapse_Thunderstorm_%28iss071e170351%29.jpg/960px-Time-lapse_Thunderstorm_%28iss071e170351%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Time-lapse_Thunderstorm_(iss071e170351).jpg",
+  "license": "Public domain",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.nasa.gov/johnson/\">NASA Johnson Space Center / Matthew Dominick</a>",
+  "size": [
+   8256,
+   5504
+  ]
+ },
+ "sprite27": {
+  "title": "File:Sprites at La Silla Observatory (potw1505d).tiff",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Sprites_at_La_Silla_Observatory_%28potw1505d%29.tiff/lossy-page1-960px-Sprites_at_La_Silla_Observatory_%28potw1505d%29.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sprites_at_La_Silla_Observatory_(potw1505d).tiff",
+  "license": "CC BY 4.0",
+  "artist": "P. Horálek/ESO",
+  "size": [
+   6725,
+   3018
+  ]
+ },
+ "sprite28": {
+  "title": "File:Sprites at La Silla Observatory (potw1505d).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Sprites_at_La_Silla_Observatory_%28potw1505d%29.jpg/960px-Sprites_at_La_Silla_Observatory_%28potw1505d%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sprites_at_La_Silla_Observatory_(potw1505d).jpg",
+  "license": "CC BY 4.0",
+  "artist": "P. Horálek/ESO",
+  "size": [
+   6725,
+   3018
+  ]
+ },
+ "sprite29": {
+  "title": "File:Midsummer night brings sprites — rare phenomenon caught on camera at La Silla (potw1505a).tiff",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Midsummer_night_brings_sprites_%E2%80%94_rare_phenomenon_caught_on_camera_at_La_Silla_%28potw1505a%29.tiff/lossy-page1-960px-Midsummer_night_brings_sprites_%E2%80%94_rare_phenomenon_caught_on_camera_at_La_Silla_%28potw1505a%29.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Midsummer_night_brings_sprites_%E2%80%94_rare_phenomenon_caught_on_camera_at_La_Silla_(potw1505a).tiff",
+  "license": "CC BY 4.0",
+  "artist": "P. Horálek/ESO",
+  "size": [
+   9000,
+   4847
+  ]
+ },
+ "sprite210": {
+  "title": "File:BigRed-Sprite.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/BigRed-Sprite.jpg/960px-BigRed-Sprite.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:BigRed-Sprite.jpg",
+  "license": "Public domain",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Eastview&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Eastview (page does not exist)\">Eastview</a>",
+  "size": [
+   1493,
+   1163
+  ]
+ },
+ "sprite211": {
+  "title": "File:Sprite over Southeast Asia from ISS.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Sprite_over_Southeast_Asia_from_ISS.jpg/960px-Sprite_over_Southeast_Asia_from_ISS.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sprite_over_Southeast_Asia_from_ISS.jpg",
+  "license": "Public domain",
+  "artist": "Matthew Dominick",
+  "size": [
+   8256,
+   5504
+  ]
+ },
+ "salt20": {
+  "title": "File:Dust and Salt off Coast of Nambia (MODIS).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Dust_and_Salt_off_Coast_of_Nambia_%28MODIS%29.jpg/960px-Dust_and_Salt_off_Coast_of_Nambia_%28MODIS%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Dust_and_Salt_off_Coast_of_Nambia_(MODIS).jpg",
+  "license": "Public domain",
+  "artist": "MODIS Land Rapid Response Team, NASA GSFC",
+  "size": [
+   4333,
+   3410
+  ]
+ },
+ "salt21": {
+  "title": "File:Freddy fills up Lake Ihotry (MODIS).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Freddy_fills_up_Lake_Ihotry_%28MODIS%29.jpg/960px-Freddy_fills_up_Lake_Ihotry_%28MODIS%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Freddy_fills_up_Lake_Ihotry_(MODIS).jpg",
+  "license": "Public domain",
+  "artist": "MODIS Land Rapid Response Team, NASA GSFC",
+  "size": [
+   1272,
+   699
+  ]
+ },
+ "salt22": {
+  "title": "File:Chile's Atacama Desert ESA219548.jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Chile%27s_Atacama_Desert_ESA219548.jpg/960px-Chile%27s_Atacama_Desert_ESA219548.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Chile%27s_Atacama_Desert_ESA219548.jpg",
+  "license": "CC BY-SA 3.0 igo",
+  "artist": "European Space Agency",
+  "size": [
+   2241,
+   2241
+  ]
+ },
+ "salt23": {
+  "title": "File:Namibia (MODIS 2019-11-25).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Namibia_%28MODIS_2019-11-25%29.jpg/960px-Namibia_%28MODIS_2019-11-25%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Namibia_(MODIS_2019-11-25).jpg",
+  "license": "Public domain",
+  "artist": "MODIS Land Rapid Response Team, NASA GSFC",
+  "size": [
+   2547,
+   2009
+  ]
+ },
+ "salt24": {
+  "title": "File:Western Australia (MODIS 2020-10-01).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Western_Australia_%28MODIS_2020-10-01%29.jpg/960px-Western_Australia_%28MODIS_2020-10-01%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Western_Australia_(MODIS_2020-10-01).jpg",
+  "license": "Public domain",
+  "artist": "MODIS Land Rapid Response Team, NASA GSFC",
+  "size": [
+   2408,
+   1863
+  ]
+ },
+ "salt25": {
+  "title": "File:Namib Desert (Satellite picture).tif",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Namib_Desert_%28Satellite_picture%29.tif/lossy-page1-960px-Namib_Desert_%28Satellite_picture%29.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Namib_Desert_(Satellite_picture).tif",
+  "license": "CC BY-SA 3.0 igo",
+  "artist": "ESA",
+  "size": [
+   10236,
+   8337
+  ]
+ },
+ "salt26": {
+  "title": "File:Ghana (14399367202).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Ghana_%2814399367202%29.jpg/960px-Ghana_%2814399367202%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Ghana_(14399367202).jpg",
+  "license": "Public domain",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/24662369@N07\">NASA Goddard Space Flight Center</a> from Greenbelt, MD, USA",
+  "size": [
+   2400,
+   2400
   ]
  },
  "sun0": {
-  "title": "File:Full disk white-light ISS transit USET 20200606140216.jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Full_disk_white-light_ISS_transit_USET_20200606140216.jpg/960px-Full_disk_white-light_ISS_transit_USET_20200606140216.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:Full_disk_white-light_ISS_transit_USET_20200606140216.jpg",
-  "license": "CC BY-SA 4.0",
-  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:SabrinaBechet&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:SabrinaBechet (page does not exist)\">Sabrina Bechet</a>",
+  "title": "File:SDO 20200226 001038 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/SDO_20200226_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20200226_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20200226_001038_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
   "size": [
-   2048,
-   2048
+   4096,
+   4096
   ]
  },
  "sun1": {
-  "title": "File:White light, October 13th 1989 (noao-5008).tiff",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/White_light%2C_October_13th_1989_%28noao-5008%29.tiff/lossy-page1-960px-White_light%2C_October_13th_1989_%28noao-5008%29.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:White_light,_October_13th_1989_(noao-5008).tiff",
-  "license": "CC BY 4.0",
-  "artist": "NSO/AURA/<a rel=\"nofollow\" class=\"external text\" href=\"https://www.nsf.gov/\">NSF</a>",
+  "title": "File:SDO 20230308 001038 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/SDO_20230308_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20230308_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20230308_001038_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
   "size": [
-   1785,
-   1733
+   4096,
+   4096
   ]
  },
  "sun2": {
-  "title": "File:White light, October 13th 1989 (noao-5008).jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/White_light%2C_October_13th_1989_%28noao-5008%29.jpg/960px-White_light%2C_October_13th_1989_%28noao-5008%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:White_light,_October_13th_1989_(noao-5008).jpg",
-  "license": "CC BY 4.0",
-  "artist": "NSO/AURA/<a rel=\"nofollow\" class=\"external text\" href=\"https://www.nsf.gov/\">NSF</a>",
+  "title": "File:SDO 20180214 000000 4096 HMIIC (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/SDO_20180214_000000_4096_HMIIC_%28HMI%29.jpg/960px-SDO_20180214_000000_4096_HMIIC_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20180214_000000_4096_HMIIC_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
   "size": [
-   1785,
-   1733
+   4096,
+   4096
   ]
  },
  "sun3": {
-  "title": "File:The Sun with prominences in the H-alpha line.jpg",
-  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/The_Sun_with_prominences_in_the_H-alpha_line.jpg/960px-The_Sun_with_prominences_in_the_H-alpha_line.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "page": "https://commons.wikimedia.org/wiki/File:The_Sun_with_prominences_in_the_H-alpha_line.jpg",
-  "license": "CC BY-SA 4.0",
-  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Astrobond&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Astrobond (page does not exist)\">Astrobond</a>",
+  "title": "File:SDO 20240810 000000 4096 HMIIC (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/SDO_20240810_000000_4096_HMIIC_%28HMI%29.jpg/960px-SDO_20240810_000000_4096_HMIIC_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20240810_000000_4096_HMIIC_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
   "size": [
-   3000,
-   3000
+   4096,
+   4096
+  ]
+ },
+ "sun4": {
+  "title": "File:SDO 20160812 001039 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/SDO_20160812_001039_4096_HMII_%28HMI%29.jpg/960px-SDO_20160812_001039_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20160812_001039_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "size": [
+   4096,
+   4096
+  ]
+ },
+ "sun5": {
+  "title": "File:SDO 20160727 001039 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/SDO_20160727_001039_4096_HMII_%28HMI%29.jpg/960px-SDO_20160727_001039_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20160727_001039_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "size": [
+   4096,
+   4096
+  ]
+ },
+ "sun6": {
+  "title": "File:SDO 20170902 001038 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/SDO_20170902_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20170902_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20170902_001038_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "size": [
+   4096,
+   4096
+  ]
+ },
+ "sun7": {
+  "title": "File:SDO 20140925 000610 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/SDO_20140925_000610_4096_HMII_%28HMI%29.jpg/960px-SDO_20140925_000610_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20140925_000610_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "size": [
+   4096,
+   4096
+  ]
+ },
+ "sun8": {
+  "title": "File:SDO 20200805 001038 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/SDO_20200805_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20200805_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20200805_001038_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "size": [
+   4096,
+   4096
+  ]
+ },
+ "sun9": {
+  "title": "File:SDO 20200816 000438 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/SDO_20200816_000438_4096_HMII_%28HMI%29.jpg/960px-SDO_20200816_000438_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20200816_000438_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "size": [
+   4096,
+   4096
+  ]
+ },
+ "sun10": {
+  "title": "File:SDO 20210615 001038 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/SDO_20210615_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20210615_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20210615_001038_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "size": [
+   4096,
+   4096
+  ]
+ },
+ "sun11": {
+  "title": "File:SDO 20210606 001038 4096 HMII (HMI).jpg",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/SDO_20210606_001038_4096_HMII_%28HMI%29.jpg/960px-SDO_20210606_001038_4096_HMII_%28HMI%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:SDO_20210606_001038_4096_HMII_(HMI).jpg",
+  "license": "Public domain",
+  "artist": "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.",
+  "size": [
+   4096,
+   4096
   ]
  }
 }
