@@ -1544,6 +1544,8 @@ if sd and short_path:
 
 if cover is None and not DRY_RUN:
     raise QualityGateError("No topic-matched long-form thumbnail was generated; refusing to upload without a designed cover")
+if short_path is not None and short_cover is None and not DRY_RUN:
+    raise QualityGateError("No topic-matched Short thumbnail was generated; refusing to upload without a designed Short cover")
 
 if DRY_RUN:
     pathlib.Path("metadata.json").write_text(
