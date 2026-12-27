@@ -10,6 +10,7 @@ from media_qc import (
     ass_style_line,
     fit_frame_filter,
     validate_long_file,
+    validate_long_payload,
     validate_media_file,
     validate_short_payload,
 )
@@ -30,6 +31,50 @@ def scenes(words=70, count=4):
         result[-1]["narration"] += " ويضيف ذلك دليلاً مهماً لفهم الظاهرة"
         current = sum(len(item["narration"].split()) for item in result)
     return result
+
+
+def valid_long_payload():
+    sentence_one = "هذه حقيقة علمية مهمة تكشف سر هذا الكائن وتوضح كيف تعمل هذه الآلية الطبيعية بصورة دقيقة للغاية"
+    sentence_two = "وتبين التجربة السبب الحقيقي وراء هذه الظاهرة وتربط الأدلة بطريقة سهلة يفهمها المشاهد من دون تعقيد، وتؤكد النتائج أن التفاصيل الصغيرة تغير فهمنا الكامل للموضوع"
+    narration = sentence_one + ". " + sentence_two + "."
+    short_narration = "هذه حقيقة مدهشة. ويكشف العلماء كيف تعمل هذه الآلية الطبيعية، وما السبب الذي يجعل هذا الكائن مختلفًا عن غيره."
+    return {
+        "topic": "أسرار الأخطبوط",
+        "title": "لماذا يملك الأخطبوط أكثر من قلب؟",
+        "title_en": "Why Does an Octopus Have More Than One Heart?",
+        "title_es": "¿Por qué el pulpo tiene varios corazones?",
+        "title_pt": "Por que o polvo tem vários corações?",
+        "description": "سطر أول.\\nسطر ثانٍ.\\nسطر ثالث.",
+        "description_en": "First line.\\nSecond line.\\nThird line.",
+        "description_es": "Primera línea.\\nSegunda línea.\\nTercera línea.",
+        "description_pt": "Primeira linha.\\nSegunda linha.\\nTerceira linha.",
+        "tags": ["أخطبوط", "بحر", "أحياء", "علوم", "octopus", "ocean", "biology", "science"],
+        "sources": ["Smithsonian — smithsonianmag.com", "NOAA — noaa.gov"],
+        "thumb_text": "تسعة أدمغة؟",
+        "thumb_art_prompt": "Cinematic close-up of a glowing octopus in dark water, dramatic cyan and orange lighting, realistic photography, empty dark space for title",
+        "thumb_query_en": "octopus",
+        "subject_en": "octopus",
+        "thumb_accent": "#00E5FF",
+        "scenes": [
+            {"narration": narration, "visual_query_en": "octopus underwater", "chapter": "كشف السر"}
+            for _ in range(8)
+        ],
+        "short": {
+            "title": "الحقيقة الغريبة عن الأخطبوط",
+            "title_en": "The Strange Truth About Octopuses",
+            "title_es": "La extraña verdad sobre los pulpos",
+            "title_pt": "A verdade estranha sobre os polvos",
+            "hook_text": "تسعة أدمغة؟",
+            "description": "سطر أول.\\nسطر ثانٍ.",
+            "description_en": "First line.\\nSecond line.",
+            "description_es": "Primera línea.\\nSegunda línea.",
+            "description_pt": "Primeira linha.\\nSegunda linha.",
+            "scenes": [
+                {"narration": short_narration, "visual_query_en": "octopus underwater"}
+                for _ in range(4)
+            ],
+        },
+    }
 
 
 class AssStyleTests(unittest.TestCase):
@@ -90,6 +135,34 @@ class ShortPayloadTests(unittest.TestCase):
         short_scenes[0]["narration"] = "هذه جملة افتتاحية طويلة جداً تتكون من أكثر من ثماني كلمات"
         with self.assertRaisesRegex(ValueError, "no more than 8"):
             validate_short_payload({"scenes": short_scenes})
+
+
+
+class FullPayloadContractTests(unittest.TestCase):
+    def test_accepts_complete_long_and_short_payload(self):
+        self.assertEqual(validate_long_payload(valid_long_payload()), 336)
+
+    def test_rejects_missing_translation(self):
+        payload = valid_long_payload()
+        del payload["title_pt"]
+        with self.assertRaisesRegex(ValueError, "title_pt"):
+            validate_long_payload(payload)
+
+    def test_rejects_wrong_long_word_count(self):
+        with self.assertRaisesRegex(ValueError, "300 to 380 words"):
+            validate_long_payload(valid_long_payload(), min_words=350, max_words=380)
+
+    def test_rejects_visual_query_that_is_not_short_english_phrase(self):
+        payload = valid_long_payload()
+        payload["scenes"][0]["visual_query_en"] = "أخطبوط underwater"
+        with self.assertRaisesRegex(ValueError, "English words only"):
+            validate_long_payload(payload)
+
+    def test_rejects_missing_sources(self):
+        payload = valid_long_payload()
+        payload["sources"] = []
+        with self.assertRaisesRegex(ValueError, "sources must contain 2 to 4"):
+            validate_long_payload(payload)
 
 
 class LongFormMediaTests(unittest.TestCase):
