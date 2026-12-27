@@ -1234,7 +1234,7 @@ SHORT_MAX_SECONDS = 65.0
 def short_video(sd):
     path = build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3,
                        cut=2.8, hook=sd.get("hook_text"))[0]
-    seconds = validate_media_file(path)
+    seconds = validate_media_file(path, expected_width=1080, expected_height=1920)
     if seconds > SHORT_MAX_SECONDS:
         raise ValueError(
             f"Short duration {seconds:.1f}s exceeds the {SHORT_MAX_SECONDS:.0f}s channel quality limit"
