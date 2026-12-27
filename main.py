@@ -1,4 +1,5 @@
 import shutil
+from media_quality import audit_script, audit_media, audit_thumbnail, write_quality_report, QualityGateError
 from datetime import datetime, timedelta, timezone
 import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib
 from google import genai
@@ -238,6 +239,10 @@ def review(draft, model):
 
 
 d = review(d, m)
+quality_results = [audit_script(d)]
+write_quality_report(quality_results)
+if not quality_results[-1]["passed"]:
+    raise QualityGateError("Script quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
 used_clips = set()
 verified = []  # لقطات شاهدها النموذج وقبلها، نعيد استعمالها بدل لقطة لا علاقة لها
 searches = {}
@@ -1210,6 +1215,10 @@ outro = {"narration": "اشْتَرِكُوا فِي الْقَنَاةِ، وَ
          "visual_query_en": d.get("subject_en") or d.get("thumb_query_en") or d["scenes"][-1]["visual_query_en"],
          "outro": True}
 long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
+quality_results.append(audit_media(long_path, "long"))
+write_quality_report(quality_results)
+if not quality_results[-1]["passed"]:
+    raise QualityGateError("Long video quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
 desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
         + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
 desc_en = None
@@ -1247,12 +1256,48 @@ def short_video(sd):
 
 
 sd = d.get("short")
+short_path = None
+if sd and sd.get("scenes"):
+    short_path = short_video(sd)
+    quality_results.append(audit_media(short_path, "short"))
+    write_quality_report(quality_results)
+    if not quality_results[-1]["passed"]:
+        raise QualityGateError("Short quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
+
+# Pre-generate and inspect thumbnails before any video is uploaded.
+cover = None
+short_cover = None
+try:
+    cover = thumbnail()
+    thumb_check = audit_thumbnail(cover, vertical=False)
+    quality_results.append(thumb_check)
+    write_quality_report(quality_results)
+    if not thumb_check["passed"]:
+        print("thumbnail failed technical QA:", thumb_check["errors"])
+        cover = None
+except Exception as e:
+    print("thumbnail generation skipped:", str(e)[:200])
+    cover = None
+
+if sd and short_path:
+    try:
+        short_cover = short_thumbnail(sd)
+        thumb_check = audit_thumbnail(short_cover, vertical=True)
+        quality_results.append(thumb_check)
+        write_quality_report(quality_results)
+        if not thumb_check["passed"]:
+            print("Short thumbnail failed technical QA:", thumb_check["errors"])
+            short_cover = None
+    except Exception as e:
+        print("Short thumbnail generation skipped:", str(e)[:200])
+        short_cover = None
+
 if DRY_RUN:
     pathlib.Path("metadata.json").write_text(
-        json.dumps({**d, "final_description": desc}, ensure_ascii=False, indent=1), encoding="utf-8")
-    print("thumbnail:", thumbnail())
-    if sd and sd.get("scenes"):
-        print("short:", short_video(sd))
+        json.dumps({**d, "final_description": desc, "quality_report": quality_results}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("thumbnail:", cover or "not generated")
+    if short_path:
+        print("short:", short_path)
     print("DRY RUN: nothing was uploaded")
     raise SystemExit(0)
 
@@ -1265,19 +1310,18 @@ resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
 print("long video uploaded:", resp["id"])
 hist.append(d["topic"])
 json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-cover = None
-try:
-    cover = thumbnail()
-    yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
-    print("thumbnail OK")
-except Exception as e:
-    print("thumbnail failed:", e)
-    if cover:
+if cover:
+    try:
+        yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
+        print("thumbnail OK")
+    except Exception as e:
+        print("thumbnail upload failed:", e)
         queue_thumb(resp["id"], cover)
+else:
+    print("thumbnail unavailable; YouTube default thumbnail will remain")
 
 if sd and sd.get("scenes"):
     try:
-        short_path = short_video(sd)
         s_title = (sd.get("title") or d["title"]).replace("#Shorts", "").strip()[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: " + CREDITS)
@@ -1293,16 +1337,16 @@ if sd and sd.get("scenes"):
                            "pt": "\n\nVídeo completo" + link + "Vídeos: " + CREDITS}, " #Shorts")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
         print("short uploaded:", sr["id"])
-        cover = None
-        try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
-            cover = short_thumbnail(sd)
-            time.sleep(180)
-            yt.thumbnails().set(videoId=sr["id"], media_body=MediaFileUpload(cover)).execute()
-            print("short thumbnail OK")
-        except Exception as e:
-            print("short thumbnail failed:", e)
-            if cover:
-                queue_thumb(sr["id"], cover)
+        if short_cover:
+            try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
+                time.sleep(180)
+                yt.thumbnails().set(videoId=sr["id"], media_body=MediaFileUpload(short_cover)).execute()
+                print("short thumbnail OK")
+            except Exception as e:
+                print("short thumbnail upload failed:", e)
+                queue_thumb(sr["id"], short_cover)
+        else:
+            print("Short thumbnail unavailable; YouTube default thumbnail will remain")
     except Exception as e:
         print("short failed:", e)
 else:
