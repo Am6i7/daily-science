@@ -37,6 +37,14 @@ jobs:
           PRIVACY: ${{ vars.PRIVACY }}
           GEMINIVOICE: ${{ vars.GEMINIVOICE }}
           VOICEENGINE: ${{ vars.VOICEENGINE }}
+      - name: Add automated quality report to run summary
+        if: always()
+        run: |
+          if [ -f quality_report.json ]; then
+            cat quality_report.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No quality report was generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - if: always()  # نسخة للمراجعة، تُحذف تلقائيًا بعد أسبوع
         uses: actions/upload-artifact@v4
         with:
