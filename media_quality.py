@@ -159,14 +159,14 @@ def audit_media(path: str | Path, kind: str) -> dict[str, Any]:
         "-of", "json", str(file_path)
     ])
     if probe.returncode != 0:
-        return {"kind": kind, "file": str(file_path), "passed": False,
+        return {"kind": kind, "blocking": True, "file": str(file_path), "passed": False,
                 "errors": ["تعذّر فحص الملف بواسطة ffprobe: " + probe.stderr[-500:]],
                 "warnings": warnings, "metrics": metrics}
 
     try:
         meta = json.loads(probe.stdout)
     except json.JSONDecodeError:
-        return {"kind": kind, "file": str(file_path), "passed": False,
+        return {"kind": kind, "blocking": True, "file": str(file_path), "passed": False,
                 "errors": ["استجابة ffprobe ليست JSON صالحًا"], "warnings": warnings, "metrics": metrics}
 
     streams = meta.get("streams") or []
