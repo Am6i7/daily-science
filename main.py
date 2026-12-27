@@ -984,7 +984,7 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None):
+               vertical=False, subject=None, background_url=None, background_center=(0.5, 0.5)):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -1012,7 +1012,25 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                                       int(size * 0.8), layout_engine=engine)
 
     img = None
-    if art_prompt:
+    if background_url:
+        try:
+            import io
+            response = requests.get(
+                background_url,
+                headers={"User-Agent": "DailyScienceThumbnailRenderer/1.0"},
+                timeout=60,
+            )
+            response.raise_for_status()
+            source_image = Image.open(io.BytesIO(response.content)).convert("RGB")
+            img = ImageOps.fit(source_image, (W_, H_), centering=background_center)
+            img = ImageEnhance.Contrast(img).enhance(1.08)
+            img = ImageEnhance.Color(img).enhance(1.12)
+            print("verified source background OK:", background_url)
+        except Exception as e:
+            print("source background failed:", type(e).__name__, str(e)[:180])
+            if os.environ.get("THUMBNAIL_RENDER_ONLY") == "true":
+                raise RuntimeError("Approved source image could not be downloaded; refusing fallback") from e
+    if img is None and art_prompt:
         try:
             art = ai_art(art_prompt, vertical=vertical)
             if art is not None:
