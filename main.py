@@ -1330,7 +1330,7 @@ if short_path:
             if cover:
                 queue_thumb(sr["id"], cover)
     except Exception as e:
-        print("short upload or pair scheduling failed; both videos should remain private:", e)
+        print("short upload or pair scheduling failed; verify both video privacy states in YouTube Studio before retrying:", e)
         raise
 else:
     raise RuntimeError("Daily Short was not built; nothing was uploaded")
