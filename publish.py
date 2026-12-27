@@ -93,6 +93,8 @@ history_path = Path("topics.json")
 history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
 if data["topic"] in history:
     raise SystemExit("This topic is already in topics.json; refusing a duplicate upload.")
+if (os.environ.get("PRIVACY") or "public") not in {"public", "unlisted", "private"}:
+    raise SystemExit("PRIVACY must be public, unlisted, or private; nothing was uploaded.")
 
 # Validate the complete pair before either YouTube upload.
 if not LONG_PATH.is_file() or not SHORT_PATH.is_file():
