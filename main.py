@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib
 from google import genai
 import edge_tts
+from voice_engine import synthesize_azure
+from media_qc import validate_media_file, validate_short_payload
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
@@ -62,15 +64,20 @@ def channel_lessons():
             continue
         title = v["snippet"]["title"]
         kind = "الـShorts" if "#Shorts" in title else "الفيديوهات الطويلة"
-        groups[kind].append((int(v.get("statistics", {}).get("viewCount", 0)), title.replace("#Shorts", "").strip()))
+        views = int(v.get("statistics", {}).get("viewCount", 0))
+        # معدل المشاهدات اليومي يخفف انحياز الفيديوهات القديمة التي تراكمت لها مشاهدات أكثر.
+        views_per_day = views / max(age, 1.0)
+        groups[kind].append((views_per_day, views, title.replace("#Shorts", "").strip()))
     lines = []
     for kind, rows in groups.items():
         if len(rows) < 4:  # عينة أصغر من هذا لا تدل على شيء
             continue
-        rows.sort(reverse=True)
+        rows.sort(key=lambda item: item[0], reverse=True)
         k = min(3, len(rows) // 2)
-        lines.append(f"{kind} الأكثر مشاهدة: " + " | ".join(f"{t} ({n})" for n, t in rows[:k]))
-        lines.append(f"{kind} الأقل مشاهدة: " + " | ".join(f"{t} ({n})" for n, t in rows[-k:]))
+        lines.append(f"{kind} الأعلى في معدل المشاهدة اليومي: " + " | ".join(
+            f"{t} ({views} مشاهدة؛ نحو {rate:.1f}/يوم)" for rate, views, t in rows[:k]))
+        lines.append(f"{kind} الأقل في معدل المشاهدة اليومي: " + " | ".join(
+            f"{t} ({views} مشاهدة؛ نحو {rate:.1f}/يوم)" for rate, views, t in rows[-k:]))
     if not lines:
         print("channel stats: not enough videos yet")
         return ""
@@ -131,13 +138,17 @@ def candidate_models():
 
 
 def check(x):
-    """يرفض الرد الناقص قبل أن يتعطل البرنامج في منتصف الفيديو."""
+    """يرفض المحتوى الناقص قبل بدء الرندر أو رفع أي فيديو."""
     for k in ("title", "description", "topic", "scenes"):
         if not x.get(k):
             raise ValueError(f"missing field: {k}")
     for sc in x["scenes"]:
         if not sc.get("narration", "").strip() or not sc.get("visual_query_en"):
             raise ValueError("incomplete scene")
+    short = x.get("short") or {}
+    if not short.get("scenes"):
+        raise ValueError("missing Short: both daily formats are required")
+    validate_short_payload(short)
     return x
 
 
@@ -613,7 +624,7 @@ def to_wav(src, out):
     return dur(out)
 
 
-def silent_gaps(path, limit=1.5):
+def silent_gaps(path, limit=2.5):
     """مدد الفراغات الصامتة الأطول من limit ثانية داخل التسجيل."""
     r = subprocess.run(["ffmpeg", "-i", str(path), "-af", f"silencedetect=noise=-40dB:d={limit}",
                         "-f", "null", "-"], capture_output=True, text=True, errors="replace")
@@ -623,15 +634,19 @@ def silent_gaps(path, limit=1.5):
 gemini_voice = os.environ.get("VOICEENGINE") != "edge"
 
 
-def whole_narration(scenes, D, model):
-    """طلب صوت واحد للفيديو كله (يوفر الحصة المجانية)، ثم تقسيمه على المشاهد."""
-    text = "\n\n".join(sc["narration"] for sc in scenes)
-    raw, full = D / "gemini.wav", D / "gemini44.wav"
-    gemini_tts(text, raw, model)
+def whole_narration(scenes, D, provider="gemini", model=None):
+    """يولّد التعليق كاملاً بمحرك واحد، ثم يقسمه على المشاهد لضبط الاستمرارية."""
+    # المسافة الواحدة تحافظ على تدفق السرد ولا تفرض فواصل فقرات طويلة بين المشاهد.
+    text = " ".join(sc["narration"].strip() for sc in scenes)
+    raw, full = D / f"{provider}.wav", D / f"{provider}44.wav"
+    if provider == "azure":
+        synthesize_azure(text, raw)
+    else:
+        gemini_tts(text, raw, model)
     length = to_wav(raw, full)
-    gaps = silent_gaps(full)
-    if gaps:  # فراغ صامت وسط التسجيل: نطلب صوتًا جديدًا
-        raise ValueError(f"silent gap in audio: {', '.join(gaps)}s")
+    gaps = silent_gaps(full, limit=2.5)
+    if gaps:  # نرفض الصمت غير الطبيعي الطويل داخل التسجيل، لا الوقفات القصيرة الطبيعية.
+        raise ValueError(f"long silent gap in audio: {', '.join(gaps)}s")
     total = len(text.split())
     if not 0.15 < length / total < 1.5:  # تسجيل مبتور أو فيه كلام زائد
         raise ValueError(f"suspicious audio length {length:.1f}s")
@@ -659,19 +674,35 @@ def whole_narration(scenes, D, model):
 
 
 def narrate(scenes, D):
-    """صوت واحد للفيديو كله: لا نخلط بين محركين داخل الفيديو نفسه."""
-    global gemini_voice
-    for model in TTS_MODELS if gemini_voice else []:
+    """أولوية Azure Yemen عند ضبطه، ثم Gemini، ثم Edge؛ ولا نمزج أصواتاً مختلفة داخل الفيديو."""
+    engine = (os.environ.get("VOICEENGINE") or "auto").strip().lower()
+    azure_ready = bool(os.environ.get("AZURE_SPEECH_KEY") and os.environ.get("AZURE_SPEECH_REGION"))
+
+    if engine != "edge" and engine in ("auto", "azure") and azure_ready:
         for attempt in (1, 2):
             try:
-                out = whole_narration(scenes, D, model)
-                print("voice:", model, f"(attempt {attempt}/2)")
+                out = whole_narration(scenes, D, provider="azure")
+                print("voice: Azure Speech", os.environ.get("AZURE_SPEECH_VOICE") or "ar-YE-SalehNeural")
                 return out
             except Exception as e:
-                print("voice failed", model, f"attempt {attempt}/2:", str(e)[:150])
-                if not isinstance(e, ValueError):  # خطأ الخدمة أعاد gemini_tts محاولته أصلًا
-                    break
-    gemini_voice = False
+                print("Azure voice failed", f"attempt {attempt}/2:", str(e)[:180])
+                if attempt == 1 and isinstance(e, ValueError):
+                    continue
+                break
+    elif engine in ("auto", "azure") and not azure_ready:
+        print("Azure Speech not configured; using the next available voice engine")
+
+    if engine != "edge" and engine in ("auto", "azure", "gemini"):
+        for model in TTS_MODELS:
+            for attempt in (1, 2):
+                try:
+                    out = whole_narration(scenes, D, provider="gemini", model=model)
+                    print("voice: Gemini", model, f"(attempt {attempt}/2)")
+                    return out
+                except Exception as e:
+                    print("Gemini voice failed", model, f"attempt {attempt}/2:", str(e)[:150])
+                    if not isinstance(e, ValueError):
+                        break
 
     out = []
     for i, sc in enumerate(scenes):
@@ -680,7 +711,7 @@ def narrate(scenes, D):
         length = to_wav(a, wav)
         words = sc["narration"].split()
         out.append((wav, timed or fill(words, [None] * len(words), length)))
-    print("voice: edge-tts")
+    print("voice: Edge TTS fallback")
     return out
 
 
@@ -735,7 +766,7 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         aw = D / f"p{i}.wav"
         voice = dur(raw)
         # شاشة النهاية 6 ثوانٍ على الأقل، لتتسع لزر الاشتراك الذي يضاف من يوتيوب
-        frames = int(max(voice + 0.35, 6 if sc.get("outro") else 0) * FPS) + 1
+        frames = int(max(voice + 0.18, 6 if sc.get("outro") else 0) * FPS) + 1
         L = frames / FPS
         # صمت قصير في نهاية المشهد، بطول يطابق إطارات الصورة تمامًا
         sh(["ffmpeg", "-y", "-i", str(raw), "-af", "apad", "-t", f"{L:.5f}", str(aw)])
@@ -767,7 +798,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     (D / "videos.txt").write_text("\n".join(videos))
     (D / "audios.txt").write_text("\n".join(audios))
     sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "videos.txt"), "-c", "copy", str(D / "full.mp4")])
-    sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "audios.txt"), "-c", "copy", str(D / "voice.wav")])
+    sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "audios.txt"),
+        "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "1", str(D / "voice.wav")])
     ass_file(D / "subs.ass", events, w, h, style)
 
     final = f"final_{tag}.mp4"
@@ -1084,11 +1116,11 @@ def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
     return loc
 
 
-PUBLISH_UTC = (14, 53)  # 5:53 مساءً بتوقيت اليمن والسعودية
+PUBLISH_UTC = (14, 53)  # موعد النشر الحالي: 17:53 بتوقيت اليمن
 
 
 def publish_status():
-    """يُرفع الفيديو مجدولًا لوقت ذروة المشاهدة. إن فات الوقت (تشغيل يدوي مثلًا) يُنشر فورًا."""
+    """يجدوِل الفيديو للموعد المحدد؛ إذا فات الموعد يُنشر فورًا."""
     privacy = os.environ.get("PRIVACY") or "public"
     status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
     now = datetime.now(timezone.utc)
@@ -1143,13 +1175,9 @@ if not DRY_RUN:
 outro = {"narration": "اشْتَرِكُوا فِي الْقَنَاةِ، وَفَعِّلُوا الْجَرَسَ، لِيَصِلَكُمْ كُلُّ جَدِيدٍ.",
          "visual_query_en": d.get("subject_en") or d.get("thumb_query_en") or d["scenes"][-1]["visual_query_en"],
          "outro": True}
-long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
-desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
-        + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
-desc_en = None
-if d.get("description_en"):
-    desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
-               + "\n\nVideo clips: " + CREDITS)
+long_path = None
+starts, total = [], 0.0
+desc, desc_en = "", None
 
 
 def queue_thumb(vid, path):
@@ -1176,17 +1204,43 @@ def short_thumbnail(sd):
                       accent=d.get("thumb_accent"), photo_query=queries, vertical=True, subject=d["topic"])
 
 
+SHORT_MAX_SECONDS = 65.0
+
+
 def short_video(sd):
-    return build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3, cut=2.8, hook=sd.get("hook_text"))[0]
+    path = build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3,
+                       cut=2.8, hook=sd.get("hook_text"))[0]
+    seconds = validate_media_file(path)
+    if seconds > SHORT_MAX_SECONDS:
+        raise ValueError(
+            f"Short duration {seconds:.1f}s exceeds the {SHORT_MAX_SECONDS:.0f}s channel quality limit"
+        )
+    print(f"Short preflight passed: {seconds:.1f}s")
+    return path
 
 
 sd = d.get("short")
+if not sd or not sd.get("scenes"):
+    raise RuntimeError("Daily Short missing; no video will be uploaded")
+validate_short_payload(sd)
+# Build and validate BOTH outputs before the first YouTube upload.
+short_path = short_video(sd)
+long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
+long_seconds = validate_media_file(long_path)
+print(f"Long video preflight passed: {long_seconds:.1f}s")
+desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
+        + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
+desc_en = None
+if d.get("description_en"):
+    desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
+               + "\n\nVideo clips: " + CREDITS)
+
 if DRY_RUN:
     pathlib.Path("metadata.json").write_text(
         json.dumps({**d, "final_description": desc}, ensure_ascii=False, indent=1), encoding="utf-8")
     print("thumbnail:", thumbnail())
-    if sd and sd.get("scenes"):
-        print("short:", short_video(sd))
+    print("short thumbnail:", short_thumbnail(sd))
+    print("short:", short_path)
     print("DRY RUN: nothing was uploaded")
     raise SystemExit(0)
 
@@ -1209,9 +1263,8 @@ except Exception as e:
     if cover:
         queue_thumb(resp["id"], cover)
 
-if sd and sd.get("scenes"):
+if short_path:
     try:
-        short_path = short_video(sd)
         s_title = (sd.get("title") or d["title"]).replace("#Shorts", "").strip()[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: " + CREDITS)
@@ -1240,4 +1293,4 @@ if sd and sd.get("scenes"):
     except Exception as e:
         print("short failed:", e)
 else:
-    print("no short in model output")
+    raise RuntimeError("Daily Short was not built; nothing was uploaded")
