@@ -1,22 +1,16 @@
-# Azure Speech (free tier) setup for Daily Science
+# Daily Science — Modern Standard Arabic voice setup
 
-The pipeline now supports Azure Speech as its first-choice voice engine when credentials are configured. The default voice is the Yemen Arabic male neural voice `ar-YE-SalehNeural`. If Azure is unavailable or not configured, the pipeline falls back to Gemini, then Edge TTS; one final video never mixes providers.
+The pipeline now defaults to Google Cloud Text-to-Speech Chirp 3 HD using Google's explicitly documented Modern Standard Arabic locale `ar-XA`. The default voice is male `ar-XA-Chirp3-HD-Orus`. The pipeline no longer selects a Yemen, Egypt, Saudi Arabia, or other country-specific voice as its default.
 
-## Configure GitHub Actions
+## One-time Google Cloud setup
+1. Create/select a Google Cloud project and enable the Cloud Text-to-Speech API.
+2. Enable billing. Google's current pricing page lists a monthly free allowance of 1,000,000 characters for Chirp 3 HD; usage above that is billed at the published rate. The free allowance is not a guarantee that the project can run without billing enabled.
+3. Create a service account with only the permissions needed to call Cloud Text-to-Speech.
+4. Save the complete service-account JSON as the GitHub Actions secret `GOOGLE_TTS_SERVICE_ACCOUNT`. Never commit this key to the repository.
+5. Optionally set repository variable `GOOGLE_TTS_VOICE` to another supported `ar-XA-Chirp3-HD-...` voice. Default: `ar-XA-Chirp3-HD-Orus`.
+6. Leave `VOICEENGINE` unset or set it to `google`.
 
-1. Create an Azure AI Speech resource in a region that provides the Yemen Arabic neural voice.
-2. In the GitHub repository, add the Speech resource key as an Actions secret named `AZURE_SPEECH_KEY`.
-3. Add repository Actions variables:
-   - `AZURE_SPEECH_REGION`: the resource region, for example the region slug shown in Azure.
-   - `AZURE_SPEECH_VOICE`: `ar-YE-SalehNeural` (or `ar-YE-MaryamNeural`).
-   - `VOICEENGINE`: `auto`.
-4. Run the daily workflow once with `DRY_RUN=true` only if you add that variable temporarily; inspect the review artifact and confirm the selected voice before relying on automatic publishing.
+If Google Cloud is unavailable, the pipeline falls back to Gemini and then Edge TTS. Each finished video uses one voice provider throughout.
 
-The free F0 allowance and regional availability are subject to Microsoft's current service terms and quotas. A free allowance is not a guarantee of uninterrupted availability. The existing Gemini and Edge fallbacks remain enabled.
-
-## Video quality gates
-
-- Both the long video and Short must render before either is uploaded.
-- The Short must contain 4–5 scenes, 60–90 words and an opening sentence of at most 8 words.
-- The rendered outputs must each contain valid audio and video streams and pass a full FFmpeg decode check.
-- Shorts longer than 65 seconds fail preflight, so a broken second render cannot leave a long-only day.
+## Quality note
+The locale and voice family are documented by Google, but a voice cannot be declared objectively best without listening to the exact generated sample. Review the first output for pronunciation of scientific names, numbers, hamza, tanween, pauses and pacing before unattended publication.
