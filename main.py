@@ -620,6 +620,50 @@ def silent_gaps(path, limit=1.5):
     return re.findall(r"silence_duration: ([\d.]+)", r.stderr)
 
 
+# أطول سكتة نُبقيها (بالثواني): في أول المشهد، وداخل الكلام، وفي آخره
+LEAD, PAUSE, TAIL = 0.08, 0.35, 0.15
+
+
+def tighten(wav, timed):
+    """يقص السكتات الطويلة من صوت المشهد ويزيح توقيت الترجمة بالمقدار نفسه."""
+    r = subprocess.run(["ffmpeg", "-i", str(wav), "-af", "silencedetect=noise=-35dB:d=0.4", "-f", "null", "-"],
+                       capture_output=True, text=True, errors="replace")
+    starts = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", r.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    with wave.open(str(wav), "rb") as f:
+        params, data = f.getparams(), f.readframes(f.getnframes())
+    rate, size = params.framerate, params.nchannels * params.sampwidth
+    length = len(data) / size / rate
+    ends += [length] * (len(starts) - len(ends))  # صمت يمتد إلى نهاية الملف
+    cuts = []
+    for a, b in zip(starts, ends):
+        a, b = max(a, 0.0), min(b, length)
+        if a < 0.05:
+            x, y = 0.0, b - LEAD
+        elif b > length - 0.05:
+            x, y = a + TAIL, length
+        else:
+            x, y = a + PAUSE / 2, b - PAUSE / 2
+        if y - x > 0.02:
+            cuts.append((x, y))
+    if not cuts:
+        return timed
+    out, pos = [], 0
+    for x, y in cuts:
+        out.append(data[pos:int(x * rate) * size])
+        pos = int(y * rate) * size
+    out.append(data[pos:])
+    with wave.open(str(wav), "wb") as f:
+        f.setparams(params)
+        f.writeframes(b"".join(out))
+
+    def move(t):
+        return t - sum(max(0.0, min(t, y) - x) for x, y in cuts)
+
+    print(f"trimmed {sum(y - x for x, y in cuts):.2f}s of silence")
+    return [(move(a), move(b), w) for a, b, w in timed]
+
+
 gemini_voice = os.environ.get("VOICEENGINE") != "edge"
 
 
@@ -629,8 +673,8 @@ def whole_narration(scenes, D, model):
     raw, full = D / "gemini.wav", D / "gemini44.wav"
     gemini_tts(text, raw, model)
     length = to_wav(raw, full)
-    gaps = silent_gaps(full)
-    if gaps:  # فراغ صامت وسط التسجيل: نطلب صوتًا جديدًا
+    gaps = silent_gaps(full, limit=3.0)  # السكتات العادية يقصها tighten
+    if gaps:  # فراغ طويل جدًا وسط التسجيل: نطلب صوتًا جديدًا
         raise ValueError(f"silent gap in audio: {', '.join(gaps)}s")
     total = len(text.split())
     if not 0.15 < length / total < 1.5:  # تسجيل مبتور أو فيه كلام زائد
@@ -723,8 +767,41 @@ def karaoke(timed, t0, length, per_chunk):
                 continue
             line = " ".join("{\\c&H00DDFF&}" + w + "{\\c&HFFFFFF&}" if j == i else w
                             for j, w in enumerate(words))
+            if i == 0:  # السطر الجديد يظهر بحركة "قفزة" خفيفة تشد العين
+                line = "{\\fscx82\\fscy82\\t(0,120,\\fscx100\\fscy100)}" + line
             events.append((t0 + a, t0 + b, "Sub", line))
     return events
+
+
+def audio_missing(path):
+    """ثوانٍ من الخط الزمني للصوت بلا عينات (فجوات يسمعها المشاهد صمتًا)."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+                        "stream=duration,nb_frames,sample_rate", "-of", "json", str(path)],
+                       capture_output=True, text=True, check=True)
+    a = json.loads(r.stdout)["streams"][0]
+    return float(a["duration"]) - int(a["nb_frames"]) * 1024 / int(a["sample_rate"])
+
+
+def mux(D, final):
+    """الصوت والصورة يُصنعان منفصلين ثم يُدمجان بالنسخ: معالجتهما معًا كانت تترك فجوات 3 ثوانٍ في الصوت."""
+    sound, picture = D / "sound.m4a", D / "picture.mp4"
+    cmd = ["ffmpeg", "-y", "-i", str(D / "voice.wav")]
+    loud = "loudnorm=I=-14:TP=-1.5:LRA=11"
+    if os.path.exists("music.mp3"):
+        cmd += ["-stream_loop", "-1", "-i", "music.mp3"]
+        audio = f"[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first:normalize=0,{loud}[a]"
+    else:
+        audio = f"[0:a]{loud}[a]"
+    sh(cmd + ["-filter_complex", audio, "-map", "[a]", "-ar", "44100", "-c:a", "aac", "-b:a", "192k", str(sound)])
+    # لا نضيف شريط تقدم متحركًا أعلى الفيديو؛ نُبقي الترجمة فقط.
+    sh(["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-an", "-vf", f"ass={D}/subs.ass",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", str(picture)])
+    sh(["ffmpeg", "-y", "-i", str(picture), "-i", str(sound), "-map", "0:v", "-map", "1:a",
+        "-c", "copy", "-movflags", "+faststart", final])
+    missing = audio_missing(final)
+    print(f"{final}: audio missing {missing:.2f}s")
+    if missing > 0.5:  # لا ننشر فيديو صوته متقطع
+        raise RuntimeError(f"audio has holes: {missing:.1f}s missing")
 
 
 def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
@@ -733,9 +810,10 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     events, starts, videos, audios, t0 = [], [], [], [], 0.0
     for i, (sc, (raw, timed)) in enumerate(zip(scenes, narrate(scenes, D))):
         aw = D / f"p{i}.wav"
+        timed = tighten(raw, timed)
         voice = dur(raw)
         # شاشة النهاية 6 ثوانٍ على الأقل، لتتسع لزر الاشتراك الذي يضاف من يوتيوب
-        frames = int(max(voice + 0.35, 6 if sc.get("outro") else 0) * FPS) + 1
+        frames = int(max(voice + 0.12, 6 if sc.get("outro") else 0) * FPS) + 1
         L = frames / FPS
         # صمت قصير في نهاية المشهد، بطول يطابق إطارات الصورة تمامًا
         sh(["ffmpeg", "-y", "-i", str(raw), "-af", "apad", "-t", f"{L:.5f}", str(aw)])
@@ -771,19 +849,7 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     ass_file(D / "subs.ass", events, w, h, style)
 
     final = f"final_{tag}.mp4"
-    cmd = ["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-i", str(D / "voice.wav")]
-    loud = "loudnorm=I=-14:TP=-1.5:LRA=11"
-    if os.path.exists("music.mp3"):
-        cmd += ["-stream_loop", "-1", "-i", "music.mp3"]
-        audio = f"[2:a]volume=0.07[m];[1:a][m]amix=inputs=2:duration=first:normalize=0,{loud}[a]"
-    else:
-        audio = f"[1:a]{loud}[a]"
-    # لا نضيف شريط تقدم متحركًا أعلى الفيديو؛ نُبقي الترجمة فقط.
-    video = f"[0:v]ass={D}/subs.ass[v]"
-    cmd += ["-filter_complex", f"{video};{audio}", "-map", "[v]", "-map", "[a]",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "192k",
-            "-ar", "44100", "-movflags", "+faststart", final]
-    sh(cmd)
+    mux(D, final)
     return final, starts, t0
 
 
