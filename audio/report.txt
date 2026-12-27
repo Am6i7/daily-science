@@ -39,6 +39,9 @@ silence_start: 124.124739
 silence_end: 125.608141 | silence_duration: 1.483401
 silence_start: 129.224331
 silence_end: 130.986576 | silence_duration: 1.762245
+stream|codec_type=video|duration=130.966016|nb_frames=3929
+stream|codec_type=audio|sample_rate=44100|duration=130.982993|nb_frames=5009
+audio holes 0 total 0.00s
 --- final_short duration=35.300000
 silence_start: 4.57288
 silence_end: 6.431905 | silence_duration: 1.859025
@@ -48,6 +51,9 @@ silence_start: 23.446009
 silence_end: 24.761882 | silence_duration: 1.315873
 silence_start: 30.190998
 silence_end: 30.699342 | silence_duration: 0.508345
+stream|codec_type=video|duration=35.233008|nb_frames=1057
+stream|codec_type=audio|sample_rate=44100|duration=35.300000|nb_frames=1519
+audio holes 0 total 0.00s
 === run 51924303629 2026-12-26T08:51:37Z 40fcb1c
 2026-12-26T09:06:21.1812567Z aligned 221/248 words
 2026-12-26T09:06:21.1812980Z voice: gemini-3.8-flash-tts (attempt 1/2)
@@ -81,6 +87,9 @@ silence_start: 124.755125
 silence_end: 126.062744 | silence_duration: 1.307619
 silence_start: 129.958413
 silence_end: 131.711111 | silence_duration: 1.752698
+stream|codec_type=video|duration=131.666667|nb_frames=3950
+stream|codec_type=audio|sample_rate=44100|duration=131.693991|nb_frames=4531
+audio holes 0 total 0.00s
 --- final_short duration=21.600000
 silence_start: 3.651111
 silence_end: 4.614059 | silence_duration: 0.962948
@@ -88,3 +97,6 @@ silence_start: 10.76873
 silence_end: 11.301519 | silence_duration: 0.532789
 silence_start: 15.15195
 silence_end: 16.258798 | silence_duration: 1.106848
+stream|codec_type=video|duration=21.533333|nb_frames=646
+stream|codec_type=audio|sample_rate=44100|duration=21.600000|nb_frames=929
+audio holes 0 total 0.00s
