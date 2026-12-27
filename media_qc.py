@@ -21,8 +21,13 @@ def validate_short_payload(short, min_words=60, max_words=90):
     return words
 
 
-def validate_media_file(path, runner=subprocess.run):
-    """Require a decodable video AND audio stream before upload."""
+def validate_media_file(path, runner=subprocess.run, expected_width=None, expected_height=None):
+    """Require decodable audio/video and optionally enforce exact output dimensions."""
+    if (expected_width is None) != (expected_height is None):
+        raise ValueError("expected_width and expected_height must be provided together")
+    if expected_width is not None and (expected_width <= 0 or expected_height <= 0):
+        raise ValueError("expected video dimensions must be positive")
+
     target = Path(path)
     probe = runner(
         ["ffprobe", "-v", "error", "-show_entries",
@@ -43,6 +48,11 @@ def validate_media_file(path, runner=subprocess.run):
         raise ValueError(f"{target.name} must contain both video and audio streams")
     if not video.get("width") or not video.get("height"):
         raise ValueError(f"{target.name} has invalid video dimensions")
+    width, height = int(video["width"]), int(video["height"])
+    if expected_width is not None and (width != expected_width or height != expected_height):
+        raise ValueError(
+            f"{target.name} must be {expected_width}x{expected_height}, got {width}x{height}"
+        )
     try:
         duration = float((data.get("format") or {}).get("duration") or 0)
     except (TypeError, ValueError):
