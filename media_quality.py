@@ -1,0 +1,312 @@
+"""Pre-publication checks for Daily Science video and script assets.
+
+This gate checks measurable file properties. It cannot verify scientific truth,
+visual relevance, spoken-word accuracy, or viewer experience; those remain review tasks.
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+
+class QualityGateError(RuntimeError):
+    pass
+
+
+def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, capture_output=True, text=True, errors="replace")
+
+
+def _words(text: str) -> int:
+    return len(str(text or "").split())
+
+
+def audit_script(data: dict[str, Any]) -> dict[str, Any]:
+    """Validate content constraints already promised by prompt.txt."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    scenes = data.get("scenes") or []
+    short = data.get("short") or {}
+    short_scenes = short.get("scenes") or []
+    long_words = sum(_words(x.get("narration")) for x in scenes if isinstance(x, dict))
+    short_words = sum(_words(x.get("narration")) for x in short_scenes if isinstance(x, dict))
+
+    if not str(data.get("title") or "").strip():
+        errors.append("العنوان العربي مفقود")
+    elif len(str(data["title"])) > 70:
+        errors.append("العنوان العربي يتجاوز 70 حرفًا")
+    if not str(data.get("description") or "").strip():
+        errors.append("وصف الفيديو مفقود")
+    if not str(data.get("topic") or "").strip():
+        errors.append("موضوع الفيديو مفقود")
+    if not 8 <= len(scenes) <= 10:
+        errors.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")
+    if not 300 <= long_words <= 380:
+        errors.append(f"عدد كلمات الفيديو الطويل يجب أن يكون 300–380؛ الحالي {long_words}")
+    if len(data.get("sources") or []) < 2:
+        errors.append("يلزم إدراج مصدرين علميين على الأقل")
+    if not 8 <= len(data.get("tags") or []) <= 15:
+        errors.append("عدد الوسوم يجب أن يكون 8–15")
+    thumb_text = str(data.get("thumb_text") or "").strip()
+    if thumb_text and not 2 <= _words(thumb_text) <= 4:
+        warnings.append("نص الصورة المصغرة لا يتكون من 2–4 كلمات")
+    for i, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict) or not str(scene.get("narration") or "").strip():
+            errors.append(f"سرد المشهد الطويل {i} مفقود")
+            continue
+        query_words = _words(scene.get("visual_query_en"))
+        if not 2 <= query_words <= 4:
+            warnings.append(f"وصف اللقطة الإنجليزية للمشهد {i} يحتاج 2–4 كلمات")
+
+    if short_scenes:
+        if len(short_scenes) != 4:
+            errors.append(f"يجب أن يتكون الشورت من 4 مشاهد؛ الحالي {len(short_scenes)}")
+        if not 55 <= short_words <= 70:
+            errors.append(f"عدد كلمات الشورت يجب أن يكون 55–70؛ الحالي {short_words}")
+        short_title = str(short.get("title") or "").replace("#Shorts", "").strip()
+        if not short_title:
+            errors.append("عنوان الشورت مفقود")
+        elif len(short_title) > 60:
+            errors.append("عنوان الشورت يتجاوز 60 حرفًا قبل وسم Shorts")
+        hook = str(short.get("hook_text") or "").strip()
+        if hook and not 2 <= _words(hook) <= 4:
+            warnings.append("عبارة افتتاح الشورت لا تتكون من 2–4 كلمات")
+        for i, scene in enumerate(short_scenes, 1):
+            if not isinstance(scene, dict) or not str(scene.get("narration") or "").strip():
+                errors.append(f"سرد مشهد الشورت {i} مفقود")
+                continue
+            query_words = _words(scene.get("visual_query_en"))
+            if not 2 <= query_words <= 4:
+                warnings.append(f"وصف لقطة الشورت {i} يحتاج 2–4 كلمات")
+    else:
+        errors.append("سيناريو الشورت غير موجود")
+
+    return {
+        "kind": "script",
+        "passed": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "metrics": {
+            "longSceneCount": len(scenes),
+            "longWordCount": long_words,
+            "shortSceneCount": len(short_scenes),
+            "shortWordCount": short_words,
+            "sourceCount": len(data.get("sources") or []),
+            "tagCount": len(data.get("tags") or []),
+        },
+        "limitations": [
+            "الفحص لا يثبت صحة الادعاءات العلمية أو صحة المصادر؛ يلزم تدقيق علمي للمراجع والمضمون.",
+            "عدّ الكلمات آلي بحسب المسافات وقد يختلف عن عدّ الكلمات اللغوي.",
+        ],
+    }
+
+
+def _parse_seconds(value: str | None) -> float | None:
+    try:
+        if not value or value == "N/A":
+            return None
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_rate(value: str | None) -> float | None:
+    try:
+        if not value or value == "N/A":
+            return None
+        if "/" in value:
+            a, b = value.split("/", 1)
+            return float(a) / float(b) if float(b) else None
+        return float(value)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _filter_output(path: Path, filter_value: str) -> str:
+    result = _run([
+        "ffmpeg", "-hide_banner", "-i", str(path), "-vf", filter_value,
+        "-an", "-f", "null", "-"
+    ])
+    return result.stderr or ""
+
+
+def audit_media(path: str | Path, kind: str) -> dict[str, Any]:
+    """Check codecs, streams, duration, dimensions, A/V sync, silence and black gaps."""
+    file_path = Path(path)
+    errors: list[str] = []
+    warnings: list[str] = []
+    metrics: dict[str, Any] = {"file": str(file_path), "kind": kind}
+
+    if kind not in {"long", "short"}:
+        raise ValueError("kind must be 'long' or 'short'")
+    if not file_path.is_file():
+        return {"kind": kind, "file": str(file_path), "passed": False,
+                "errors": ["ملف الفيديو غير موجود"], "warnings": [], "metrics": metrics}
+
+    size = file_path.stat().st_size
+    metrics["fileSizeBytes"] = size
+    if size < 100_000:
+        errors.append("حجم ملف الفيديو صغير بشكل غير معتاد")
+
+    probe = _run([
+        "ffprobe", "-v", "error", "-show_entries",
+        "format=duration:stream=codec_type,codec_name,width,height,duration,r_frame_rate,sample_rate,channels",
+        "-of", "json", str(file_path)
+    ])
+    if probe.returncode != 0:
+        return {"kind": kind, "file": str(file_path), "passed": False,
+                "errors": ["تعذّر فحص الملف بواسطة ffprobe: " + probe.stderr[-500:]],
+                "warnings": warnings, "metrics": metrics}
+
+    try:
+        meta = json.loads(probe.stdout)
+    except json.JSONDecodeError:
+        return {"kind": kind, "file": str(file_path), "passed": False,
+                "errors": ["استجابة ffprobe ليست JSON صالحًا"], "warnings": warnings, "metrics": metrics}
+
+    streams = meta.get("streams") or []
+    video = next((x for x in streams if x.get("codec_type") == "video"), None)
+    audio = next((x for x in streams if x.get("codec_type") == "audio"), None)
+    duration = _parse_seconds((meta.get("format") or {}).get("duration"))
+    video_duration = _parse_seconds((video or {}).get("duration"))
+    audio_duration = _parse_seconds((audio or {}).get("duration"))
+    metrics.update({
+        "durationSeconds": duration,
+        "videoCodec": (video or {}).get("codec_name"),
+        "audioCodec": (audio or {}).get("codec_name"),
+        "width": (video or {}).get("width"),
+        "height": (video or {}).get("height"),
+        "fps": _parse_rate((video or {}).get("r_frame_rate")),
+        "sampleRate": int((audio or {}).get("sample_rate") or 0) if audio else None,
+        "channels": (audio or {}).get("channels") if audio else None,
+    })
+    if not video:
+        errors.append("مسار الصورة غير موجود")
+    if not audio:
+        errors.append("مسار الصوت غير موجود")
+    if duration is None or duration <= 0:
+        errors.append("مدة الملف غير صالحة")
+    else:
+        low, high = (12, 60) if kind == "short" else (45, 420)
+        if not low <= duration <= high:
+            errors.append(f"مدة {kind} يجب أن تكون بين {low} و{high} ثانية؛ الحالية {duration:.1f}")
+    if video:
+        width, height = int(video.get("width") or 0), int(video.get("height") or 0)
+        if kind == "short":
+            if width < 720 or height < 1280 or height <= width:
+                errors.append(f"الشورت ليس عموديًا بالدقة المطلوبة (720×1280 على الأقل): {width}×{height}")
+        elif width < 1280 or height < 720 or width <= height:
+            errors.append(f"الفيديو الطويل ليس أفقيًا بالدقة المطلوبة (1280×720 على الأقل): {width}×{height}")
+        fps = metrics.get("fps")
+        if fps is None or not 20 <= fps <= 60:
+            warnings.append(f"معدل الإطارات خارج النطاق المعتاد: {fps}")
+    if audio:
+        if int(audio.get("sample_rate") or 0) < 32000:
+            warnings.append("معدل أخذ عينات الصوت أقل من 32 kHz")
+        if video_duration is not None and audio_duration is not None:
+            sync_gap = abs(video_duration - audio_duration)
+            metrics["audioVideoDurationDifferenceSeconds"] = round(sync_gap, 3)
+            if sync_gap > 0.8:
+                errors.append(f"فرق مدة الصوت والصورة {sync_gap:.2f} ثانية")
+            elif sync_gap > 0.35:
+                warnings.append(f"فرق مدة الصوت والصورة {sync_gap:.2f} ثانية")
+
+    if audio:
+        silence = _run([
+            "ffmpeg", "-hide_banner", "-i", str(file_path),
+            "-af", "silencedetect=noise=-38dB:d=2.5", "-vn", "-f", "null", "-"
+        ])
+        silence_text = silence.stderr or ""
+        starts = [float(x) for x in re.findall(r"silence_start:\s*(-?[\d.]+)", silence_text)]
+        ends = [float(x) for x in re.findall(r"silence_end:\s*([\d.]+)", silence_text)]
+        silence_durations = []
+        for i, start in enumerate(starts):
+            end = ends[i] if i < len(ends) else (duration or start)
+            silence_durations.append(max(0.0, end - start))
+        max_silence = max(silence_durations, default=0.0)
+        metrics["longestDetectedSilenceSeconds"] = round(max_silence, 2)
+        if max_silence >= 4.0:
+            errors.append(f"سكتة صوتية طويلة مكتشفة: {max_silence:.1f} ثانية")
+        elif max_silence >= 2.5:
+            warnings.append(f"سكتة صوتية تحتاج مراجعة: {max_silence:.1f} ثانية")
+
+        volume = _run([
+            "ffmpeg", "-hide_banner", "-i", str(file_path),
+            "-af", "volumedetect", "-vn", "-f", "null", "-"
+        ])
+        volume_text = volume.stderr or ""
+        mean = re.search(r"mean_volume:\s*(-?[\d.]+)\s*dB", volume_text)
+        peak = re.search(r"max_volume:\s*(-?[\d.]+)\s*dB", volume_text)
+        if mean:
+            metrics["meanVolumeDb"] = float(mean.group(1))
+            if float(mean.group(1)) < -35:
+                warnings.append("متوسط مستوى الصوت منخفض؛ افحص وضوح التعليق")
+        if peak:
+            metrics["peakVolumeDb"] = float(peak.group(1))
+            if float(peak.group(1)) > -0.1:
+                warnings.append("قمة الصوت قريبة جدًا من clipping")
+
+    if video:
+        black_text = _filter_output(file_path, "blackdetect=d=2.5:pix_th=0.10")
+        black_durations = [float(x) for x in re.findall(r"black_duration:\s*([\d.]+)", black_text)]
+        max_black = max(black_durations, default=0.0)
+        metrics["longestBlackScreenSeconds"] = round(max_black, 2)
+        if max_black >= 4.0:
+            errors.append(f"شاشة سوداء طويلة مكتشفة: {max_black:.1f} ثانية")
+        elif max_black >= 2.5:
+            warnings.append(f"مقطع أسود يحتاج مراجعة: {max_black:.1f} ثانية")
+
+    return {
+        "kind": kind,
+        "file": str(file_path),
+        "passed": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "metrics": metrics,
+        "limitations": [
+            "تحليل الصمت قد لا يكتشف غياب الكلام إذا كانت الموسيقى تغطيه.",
+            "الفحص لا يقيس وضوح النطق أو صحة الترجمة أو تطابق اللقطة مع السرد؛ يلزم الاستماع والمشاهدة.",
+        ],
+    }
+
+
+def audit_thumbnail(path: str | Path) -> dict[str, Any]:
+    """Basic image dimensions/format/size gate; it does not judge visual appeal."""
+    file_path = Path(path)
+    errors: list[str] = []
+    warnings: list[str] = []
+    metrics: dict[str, Any] = {"file": str(file_path)}
+    if not file_path.is_file():
+        return {"kind": "thumbnail", "passed": False, "errors": ["الصورة المصغرة غير موجودة"],
+                "warnings": [], "metrics": metrics}
+    try:
+        from PIL import Image
+        with Image.open(file_path) as im:
+            width, height = im.size
+            metrics.update({"width": width, "height": height, "format": im.format,
+                            "fileSizeBytes": file_path.stat().st_size})
+            if im.format not in {"JPEG", "PNG"}:
+                errors.append("صيغة الصورة يجب أن تكون JPEG أو PNG")
+            if width < 640 or height < 360:
+                errors.append(f"دقة الصورة منخفضة: {width}×{height}")
+            if width / max(height, 1) < 1.5:
+                warnings.append("نسبة الصورة ليست قريبة من 16:9؛ تحقق من عرضها على يوتيوب")
+            if file_path.stat().st_size > 2_000_000:
+                errors.append("حجم الصورة يتجاوز 2 MB")
+    except Exception as exc:
+        errors.append("تعذّر فتح الصورة: " + str(exc)[:250])
+    return {"kind": "thumbnail", "passed": not errors, "errors": errors,
+            "warnings": warnings, "metrics": metrics}
+
+
+def write_quality_report(results: list[dict[str, Any]], path: str | Path = "quality_report.json") -> None:
+    payload = {
+        "generatedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "passed": bool(results) and all(x.get("passed") for x in results),
+        "checks": results,
+        "disclaimer": "Automated technical checks only; visual, factual and spoken-content review is still required.",
+    }
+    Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
