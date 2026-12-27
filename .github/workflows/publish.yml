@@ -23,13 +23,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
           pip install google-api-python-client google-auth
-      - name: download latest preview
+      - name: download the explicitly approved preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=preview" \
-            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .workflow_run.id // empty')
-          if [ -z "$run_id" ]; then echo "لا يوجد preview صالح، شغّل التجربة أولًا"; exit 1; fi
+          run_id=$(grep -oE '[0-9]{5,}' .publish-request | head -n 1 || true)
+          if [ -z "$run_id" ]; then
+            echo "حدّث .publish-request إلى: preview from run <workflow-run-id>"
+            exit 1
+          fi
+          run_info=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+          head_branch=$(printf '%s' "$run_info" | jq -r '.head_branch')
+          workflow_path=$(printf '%s' "$run_info" | jq -r '.path')
+          if [ "$head_branch" != "main" ] || [ "$workflow_path" != ".github/workflows/preview.yml" ]; then
+            echo "الـrun المحدد ليس معاينة preview من main؛ لن يتم النشر."
+            exit 1
+          fi
           gh run download "$run_id" -n preview -D preview
       - run: python publish.py
         env:
