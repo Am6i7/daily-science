@@ -1070,7 +1070,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
                 full.paste(mask, (0, 0))
                 img.paste(part, (0, H_ - part_h), full)
             elif background_mode == "white_disk":  # قرص الشمس بالضوء الأبيض، كاملًا على خلفية سوداء
-                size = int(H_ * 0.72)
+                size = int(H_ * 0.56)
                 disk = ImageOps.grayscale(source_image)
                 disk = disk.point(lambda v: 0 if v < 30 else min(255, int(v * 1.6))).convert("RGB")
                 disk.thumbnail((size, size))
