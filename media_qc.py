@@ -5,6 +5,26 @@ import subprocess
 from pathlib import Path
 
 
+def fit_frame_filter(width, height, fps=30, enhance=True):
+    """Fit the complete source frame over a blurred, cropped background.
+
+    The foreground uses 'decrease' and is never cropped; only the blurred
+    background is enlarged/cropped to fill the canvas.
+    """
+    if width <= 0 or height <= 0 or fps <= 0:
+        raise ValueError("frame dimensions and fps must be positive")
+    filters = (
+        "split=2[bg][fg];"
+        f"[bg]scale={width}:{height}:force_original_aspect_ratio=increase,"
+        f"crop={width}:{height},boxblur=20:2[bgf];"
+        f"[fg]scale={width}:{height}:force_original_aspect_ratio=decrease[fgf];"
+        "[bgf][fgf]overlay=(W-w)/2:(H-h)/2,setsar=1"
+    )
+    filters += f",fps={fps}"
+    if enhance:
+        filters += ",eq=contrast=1.05:saturation=1.12"
+    return filters + ",format=yuv420p"
+
 def validate_short_payload(short, min_words=60, max_words=90):
     scenes = short.get("scenes") if isinstance(short, dict) else None
     if not isinstance(scenes, list) or not 4 <= len(scenes) <= 5:
