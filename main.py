@@ -4,7 +4,7 @@ import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave,
 from google import genai
 import edge_tts
 from voice_engine import synthesize_google_msa
-from media_qc import validate_media_file, validate_short_payload
+from media_qc import fit_frame_filter, validate_media_file, validate_short_payload
 from publishing import publish_pair
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -414,7 +414,7 @@ def frames_of(seg, vertical):
         f = seg.with_name(f"{seg.stem}_{w}_{k}.jpg")
         try:
             sh(["ffmpeg", "-y", "-ss", str(t), "-i", str(seg), "-frames:v", "1",
-                "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}", str(f)])
+                "-vf", fit_frame_filter(w, h, FPS, enhance=False), str(f)])
             pics.append(f.read_bytes())
         except Exception:
             pass
@@ -774,12 +774,9 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         for j, c in enumerate(clips):
             o = D / f"s{i}_{j}.mp4"
             count = frames * (j + 1) // n - frames * j // n
-            # تقريب أو إبعاد بطيء بالتناوب، مع تحسين خفيف للألوان
-            zoom = f"(1+0.08*{'n' if j % 2 == 0 else f'max(0,{count}-n)'}/{count})"
+            # احفظ إطار المشهد كاملاً؛ الخلفية المموهة تملأ المساحة الزائدة دون قصّ المشهد الأساسي.
             sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-an",
-                "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
-                       f"fps={FPS},scale=w='2*trunc({w}*{zoom}/2)':h='2*trunc({h}*{zoom}/2)':eval=frame,"
-                       f"crop={w}:{h},eq=contrast=1.05:saturation=1.12,format=yuv420p",
+                "-vf", fit_frame_filter(w, h, FPS),
                 "-frames:v", str(count), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(o)])
             videos.append(f"file '{o.name}'")
 
@@ -807,9 +804,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     else:
         audio = f"[1:a]{loud}[a]"
     # لا نضيف شريط تقدم أعلى الفيديو؛ نُبقي الصورة والترجمة فقط.
-    # ثبّت إطار الإخراج النهائي على المقاس المطلوب واملأه بالقص دون أشرطة سوداء.
-    video = (f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,"
-             f"crop={w}:{h},setsar=1,ass={D}/subs.ass[v]")
+    # المقاطع أصبحت مسبقاً بالمقاس الصحيح وبكامل المشهد؛ لا نعيد قصّها هنا.
+    video = f"[0:v]setsar=1,ass={D}/subs.ass[v]"
     cmd += ["-filter_complex", f"{video};{audio}", "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
             "-r", str(FPS), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
