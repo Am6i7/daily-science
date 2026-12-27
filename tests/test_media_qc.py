@@ -57,6 +57,37 @@ class RenderedMediaTests(unittest.TestCase):
         self.assertEqual(validate_media_file("fake.mp4", runner=runner), 42.5)
         self.assertEqual(calls, ["ffprobe", "ffmpeg"])
 
+    def test_accepts_exact_vertical_short_dimensions(self):
+        payload = {"format": {"duration": "42.5"},
+                   "streams": [{"codec_type": "video", "width": 1080, "height": 1920},
+                               {"codec_type": "audio", "sample_rate": "44100"}]}
+        def runner(args, **kwargs):
+            if args[0] == "ffprobe":
+                return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        self.assertEqual(
+            validate_media_file("short.mp4", runner=runner,
+                                expected_width=1080, expected_height=1920),
+            42.5,
+        )
+
+    def test_rejects_wrong_short_dimensions_before_decode(self):
+        payload = {"format": {"duration": "42.5"},
+                   "streams": [{"codec_type": "video", "width": 1920, "height": 1080},
+                               {"codec_type": "audio", "sample_rate": "44100"}]}
+        calls = []
+        def runner(args, **kwargs):
+            calls.append(args[0])
+            return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+        with self.assertRaisesRegex(ValueError, "must be 1080x1920, got 1920x1080"):
+            validate_media_file("wrong.mp4", runner=runner,
+                                expected_width=1080, expected_height=1920)
+        self.assertEqual(calls, ["ffprobe"])
+
+    def test_rejects_incomplete_expected_dimensions(self):
+        with self.assertRaisesRegex(ValueError, "provided together"):
+            validate_media_file("short.mp4", expected_width=1080)
+
     def test_rejects_audio_only_file(self):
         payload = {"format": {"duration": "9"},
                    "streams": [{"codec_type": "audio", "sample_rate": "44100"}]}
