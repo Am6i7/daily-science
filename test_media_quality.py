@@ -67,8 +67,8 @@ class ScriptQualityTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(any("مصدرين" in item for item in result["errors"]))
 
-    def test_short_narration_is_repairable_not_blocking(self):
-        # the 2026-12-27 run produced 243 words: it must be repaired, not lose the day
+    def test_short_narration_requires_repair_before_publishing(self):
+        # A short script outside the target length must be repaired before publication.
         payload = valid_payload()
         for i, scene in enumerate(payload["scenes"]):
             scene["narration"] = " ".join([f"معلومة{i}"] * 27)
