@@ -943,7 +943,7 @@ def pixabay_photo(q, vertical=False, subject=None, skip=None):
 
 
 def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query=None,
-               vertical=False, subject=None):
+               vertical=False, subject=None, video_path=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageStat, ImageOps
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -992,12 +992,15 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             except Exception as e:
                 print("photo error:", e)
     if img is None:
-        total = dur(LONG / "full.mp4")
+        source_video = pathlib.Path(video_path) if video_path else LONG / "full.mp4"
+        if not source_video.is_file():
+            source_video = LONG / "full.mp4"
+        total = dur(source_video)
         best, best_score = None, -1
         for k in range(8):
             fr = W / f"fr{k}.jpg"
             try:
-                sh(["ffmpeg", "-y", "-ss", f"{total * (k + 0.5) / 8:.2f}", "-i", str(LONG / "full.mp4"),
+                sh(["ffmpeg", "-y", "-ss", f"{total * (k + 0.5) / 8:.2f}", "-i", str(source_video),
                     "-frames:v", "1", str(fr)])
                 im = Image.open(fr).convert("RGB").resize((320, 180))
                 sat = ImageStat.Stat(im.convert("HSV")).mean[1]
@@ -1007,7 +1010,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             except Exception:
                 pass
         if best is None:
-            sh(["ffmpeg", "-y", "-ss", "2", "-i", str(LONG / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
+            sh(["ffmpeg", "-y", "-ss", "2", "-i", str(source_video), "-frames:v", "1", str(W / "frame.jpg")])
             best = W / "frame.jpg"
         img = ImageOps.fit(Image.open(best).convert("RGB"), (W_, H_))
         img = ImageEnhance.Color(img).enhance(1.5)
@@ -1219,9 +1222,15 @@ def thumbnail():
 
 
 def short_thumbnail(sd):
-    queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in sd["scenes"][:3]]
-    return make_thumb(sd.get("hook_text") or d.get("thumb_text") or d["title"], out="thumb_short.jpg",
-                      accent=d.get("thumb_accent"), photo_query=queries, vertical=True, subject=d["topic"])
+    queries = [sd.get("thumb_query_en") or d.get("thumb_query_en")] + [
+        sc["visual_query_en"] for sc in sd["scenes"][:3]
+    ]
+    return make_thumb(
+        sd.get("thumb_text") or sd.get("hook_text") or d.get("thumb_text") or d["title"],
+        out="thumb_short.jpg", accent=sd.get("thumb_accent") or d.get("thumb_accent"),
+        photo_query=queries, vertical=True, subject=d["topic"],
+        video_path=W / "short" / "full.mp4",
+    )
 
 
 SHORT_MAX_SECONDS = 65.0
