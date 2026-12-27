@@ -5,7 +5,7 @@
 
 ## What the data says
 
-- Shorts: about 4.9K views, 3.0K engaged views, 1.4K watch hours? **1.4K watch minutes**, 55.8% average percentage viewed, +19 subscribers and -1 subscriber.
+- Shorts: about 4.9K views, 3.0K engaged views, 1.4K watch minutes, 55.8% average percentage viewed, +19 subscribers and -1 subscriber.
 - Long-form: 75 views, 52 engaged views, 42 watch minutes, 30.9% average percentage viewed, average view duration 0:47.
 - Shorts Feed accounted for 96.3% of Shorts engaged views. Search accounted for 2.5%.
 - Long-form engaged views came primarily from channel pages (42.3%) and suggested videos (40.4%); search supplied 1.9%.
