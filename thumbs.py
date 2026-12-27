@@ -25,9 +25,10 @@ if sys.argv[1] == "render":
     fetch, cache = g["pixabay_photo"], {}
 
     def cached(q, vertical=False, subject=None):
-        if (q, vertical) not in cache:
-            cache[(q, vertical)] = fetch(q, vertical=vertical, subject=subject)
-        return cache[(q, vertical)]
+        key = (q, vertical, subject or "")
+        if key not in cache:
+            cache[key] = fetch(q, vertical=vertical, subject=subject)
+        return cache[key]
 
     g["pixabay_photo"] = cached
     # Gemini يختار أنسب صورة، كما في main.py
