@@ -3,7 +3,7 @@ def load(path):
     src = pathlib.Path(path).read_text(encoding="utf-8")
     g = {"os": os, "re": re, "json": json, "subprocess": subprocess, "wave": wave, "pathlib": pathlib, "shutil": shutil}
     def grab(a, b): exec(src[src.index(a):src.index(b)], g)
-    grab("def sh(a):", "def retry(")
+    grab("def sh(a):", "def retry("); exec(src[src.index("def dur(p):"):].split("\n\n\n")[0], g)
     if "def tighten(" in src: grab("# أطول سكتة نُبقيها", "gemini_voice = os.environ")
     grab("def ts(s):", "def chapters(")
     g.update(FPS=30)
