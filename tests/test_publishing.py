@@ -24,5 +24,19 @@ class PublishPairTests(unittest.TestCase):
         self.assertIn(("short-id", {"privacyStatus": "private"}), calls)
 
 
+    def test_reports_rollback_failure_instead_of_claiming_both_are_private(self):
+        def update(video_id, status):
+            if video_id == "short-id" and status.get("publishAt"):
+                raise RuntimeError("simulated schedule failure")
+            if video_id == "long-id" and not status.get("publishAt"):
+                raise PermissionError("simulated rollback permission failure")
+
+        with self.assertRaisesRegex(RuntimeError, "rollback attempts failed.*long-id: PermissionError"):
+            publish_pair(
+                update, "long-id", "short-id",
+                {"privacyStatus": "private", "publishAt": "2030-01-01T12:00:00Z"}
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
