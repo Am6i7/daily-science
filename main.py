@@ -1,7 +1,8 @@
 import shutil
 from media_quality import audit_script, audit_media, audit_thumbnail, write_quality_report, QualityGateError
+from production_schedule import youtube_status, publication_time
 from datetime import datetime, timedelta, timezone
-import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib
+import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib, math, array
 from google import genai
 import edge_tts
 from google.oauth2.credentials import Credentials
@@ -18,20 +19,18 @@ LONG = W / "long"
 
 # أحجام الترجمة بالبكسل: (حجم الخط، سُمك الحد، البعد عن الأسفل)
 LONG_STYLE = (64, 5, 80)
-SHORT_STYLE = (128, 9, 500)
+SHORT_STYLE = (112, 9, 460)
 FPS = 30
 CREDITS = "Pixabay, NASA" + (", Pexels" if os.environ.get("PEXELSKEY") else "")
 DRY_RUN = os.environ.get("DRY_RUN") == "true"  # يصنع الفيديو ولا ينشره
 
 # أسلوب مختلف كل يوم حتى لا تبدو الفيديوهات نسخة من قالب واحد
 STYLES = [
-    "حكاية: اجعل المشاهد يعيش رحلة متسلسلة كأنه داخل الحدث.",
-    "لغز: اعرض ظاهرة محيرة، ثم اكشف الأدلة واحدًا بعد آخر حتى الحل.",
-    "خرافة أم حقيقة: ابدأ باعتقاد شائع خاطئ، ثم صححه بالدليل.",
-    "ماذا لو: انطلق من سؤال افتراضي، وأجب عنه بالعلم الثابت خطوة بخطوة.",
-    "عد تنازلي: ثلاث حقائق مترتبة من المدهشة إلى الأكثر إدهاشًا.",
+    "ماذا لو؟: ابنِ فرضية علمية مثيرة، ثم تتبّع نتائجها الواقعية خطوة بخطوة.",
+    "أسرار الكائنات الغريبة: اكشف قدرة غير مألوفة لكائن محدد، مع أمثلة بصرية دقيقة.",
+    "تصحيح المفاهيم الشائعة: ابدأ بمعتقد منتشر، ثم اختبره بالدليل وصحح الفهم.",
+    "كيف تعمل التقنيات اليومية؟: فكّك تقنية مألوفة مثل GPS أو الشاشة أو الميكروويف بطريقة سهلة.",
 ]
-
 hist = json.load(open("topics.json", encoding="utf-8")) if os.path.exists("topics.json") else []
 PROMPT = (open("prompt.txt", encoding="utf-8").read()
           .replace("HISTORY", " | ".join(hist[-80:]))
@@ -136,6 +135,8 @@ def check(x):
     for k in ("title", "description", "topic", "scenes"):
         if not x.get(k):
             raise ValueError(f"missing field: {k}")
+    if x.get("format") not in {"what_if", "unusual_creature", "myth_busting", "everyday_technology"}:
+        raise ValueError("format must be one of the four supported science patterns")
     for sc in x["scenes"]:
         if not sc.get("narration", "").strip() or not sc.get("visual_query_en"):
             raise ValueError("incomplete scene")
@@ -199,7 +200,7 @@ if d is None:
 REVIEW = """أنت مدقق علمي ومحرر صارم. راجع سيناريو الفيديو التالي (JSON):
 1. صحح أي معلومة خاطئة، واحذف أي رقم أو ادعاء غير متأكد منه.
 2. احذف المبالغات مثل: أكبر، أول، الوحيد، دائمًا، إلا إن كانت ثابتة علميًا. وتأكد أن visual_query_en يطابق ما يقال في مشهده.
-3. قوِّ الجملة الأولى في الفيديو الأساسي وفي الـShort دون مبالغة أو كذب. وأبقِ سرد الـShort من 55 إلى 70 كلمة، وأوله أقوى مفاجأة ملموسة مباشرة.
+3. اجعل أول جملة منطوقة في الـShort سؤالًا مثيرًا أو حقيقة غير متوقعة من 4 إلى 6 كلمات فقط، بلا تحية أو مقدمة. أبقِ سرد الـShort من 55 إلى 70 كلمة ليناسب 25–35 ثانية، واختم بسؤال ذكي واضح يدعو للتعليق.
 4. احذف الحشو والتكرار، مع الحفاظ على عدد المشاهد وطول السرد تقريبًا.
 5. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول.
 6. تأكد أن title_en و title_es و title_pt (في الفيديو والـShort) تطابق معنى title العربي تمامًا، وصححها إن اختلفت أو إن غيّرت العنوان العربي.
@@ -243,7 +244,8 @@ def repair(draft, model):
     def distance(x):  # الأقل أفضل
         a = audit_script(x)
         n = a["metrics"]["longWordCount"]
-        return (len(a["errors"]), len(a["fixable"]), max(300 - n, n - 380, 0))
+        sn = a["metrics"]["shortWordCount"]
+        return (len(a["errors"]), len(a["fixable"]), max(300 - n, n - 380, 0), max(55 - sn, sn - 70, 0))
 
     best = draft
     models = [model, "gemini-3.8-flash", "gemini-3.5-flash-lite"]
@@ -256,7 +258,7 @@ def repair(draft, model):
         ask = ("أصلح سيناريو الفيديو التالي (JSON) ليحقق الشروط. المشاكل الحالية:\n- "
                + "\n- ".join(problems)
                + "\nالشروط: الفيديو الطويل من 8 إلى 10 مشاهد ومجموع سرده من 320 إلى 360 كلمة (نحو 36 كلمة لكل مشهد)، "
-                 "والـShort أربعة مشاهد من 58 إلى 66 كلمة. إن كان السرد قصيرًا فأضف شرحًا ومعلومات ثابتة علميًا، "
+                 "والـShort أربعة مشاهد من 55 إلى 70 كلمة، وأول جملة منطوقة فيه 4–6 كلمات، وآخر جملة سؤال يدعو للتعليق. نص صورة كل فيديو من كلمتين إلى 3 كلمات ولا يكرر العنوان. إن كان السرد قصيرًا فأضف شرحًا ومعلومات ثابتة علميًا، "
                  "لا حشوًا ولا تكرارًا. أبقِ التشكيل الكامل وكل الحقول. أخرج JSON فقط بالشكل نفسه.\n\n"
                + json.dumps(best, ensure_ascii=False))
         try:
@@ -560,7 +562,7 @@ def pixabay(q, outs, vertical=False, say=""):
 async def tts(t, p):
     """يولّد الصوت ويعيد توقيت كل كلمة (بالثواني) لمزامنة الترجمة."""
     words = []
-    com = edge_tts.Communicate(t, VOICE, rate="-10%", boundary="WordBoundary")
+    com = edge_tts.Communicate(t, VOICE, rate="+0%", boundary="WordBoundary")
     with open(p, "wb") as f:
         async for c in com.stream():
             if c["type"] == "audio":
@@ -706,12 +708,12 @@ def tighten(wav, timed, pause=PAUSE):
     return [(move(a), move(b), w) for a, b, w in timed]
 
 
-SHORT_PAUSE, SHORT_TARGET = 0.22, 34.0  # ثانية
+SHORT_PAUSE, SHORT_TARGET = 0.18, 30.0  # ثانية
 
 
 def short_tempo(seconds):
     """تسريع خفيف لصوت الـShort (6% إلى 15%) حتى يقترب من SHORT_TARGET ويبقى طبيعيًا."""
-    return min(1.15, max(1.06, seconds / SHORT_TARGET))
+    return min(1.15, max(1.10, seconds / SHORT_TARGET))
 
 
 def speed_up(wav, timed, factor):
@@ -840,39 +842,114 @@ def audio_missing(path):
     return float(a["duration"]) - int(a["nb_frames"]) * 1024 / int(a["sample_rate"])
 
 
+def make_ambient_bed(path, duration=12.0):
+    """Generate a quiet, original instrumental pad when no licensed music file is supplied."""
+    rate = 44100
+    count = int(rate * duration)
+    samples = array.array("h")
+    notes = (110.0, 146.83, 164.81, 220.0)
+    for i in range(count):
+        t = i / rate
+        fade = min(1.0, t / 1.2, (duration - t) / 1.2)
+        swell = 0.72 + 0.28 * math.sin(2 * math.pi * 0.055 * t)
+        value = sum(math.sin(2 * math.pi * hz * t) for hz in notes) / len(notes)
+        value += 0.22 * math.sin(2 * math.pi * 329.63 * t)
+        samples.append(int(max(-1.0, min(1.0, value * 0.018 * max(0.0, fade) * swell)) * 32767))
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(samples.tobytes())
+
+
+def make_transition_sfx(path, positions, duration):
+    """Create soft original transition ticks, synchronized to visual cuts."""
+    rate = 44100
+    count = max(1, int(rate * max(0.1, duration)))
+    samples = array.array("h", [0]) * count
+    tick_len = int(0.16 * rate)
+    for at in positions:
+        start = max(0, int(float(at) * rate))
+        end = min(count, start + tick_len)
+        span = max(1, end - start)
+        for j in range(span):
+            x = j / span
+            t = j / rate
+            envelope = math.sin(math.pi * x) ** 2
+            phase = 2 * math.pi * (1750.0 * t - 1050.0 * t * t)
+            sample = int(0.032 * 32767 * envelope * math.sin(phase))
+            value = samples[start + j] + sample
+            samples[start + j] = max(-32768, min(32767, value))
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(samples.tobytes())
+
+
 def mux(D, final):
-    """الصوت والصورة يُصنعان منفصلين ثم يُدمجان بالنسخ: معالجتهما معًا كانت تترك فجوات 3 ثوانٍ في الصوت."""
+    """Mix clean narration, very quiet music and subtle cut-synchronized SFX."""
     sound, picture = D / "sound.m4a", D / "picture.mp4"
-    cmd = ["ffmpeg", "-y", "-i", str(D / "voice.wav")]
-    loud = "loudnorm=I=-14:TP=-1.5:LRA=11"
-    if os.path.exists("music.mp3"):
-        cmd += ["-stream_loop", "-1", "-i", "music.mp3"]
-        audio = f"[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first:normalize=0,{loud}[a]"
+    ambient = D / "ambient.wav"
+    if not os.path.exists("music.mp3"):
+        make_ambient_bed(ambient)
+        music_path = ambient
+        music_volume = "1.0"
     else:
-        audio = f"[0:a]{loud}[a]"
-    sh(cmd + ["-filter_complex", audio, "-map", "[a]", "-ar", "44100", "-c:a", "aac", "-b:a", "192k", str(sound)])
-    # لا نضيف شريط تقدم متحركًا أعلى الفيديو؛ نُبقي الترجمة فقط.
+        music_path = pathlib.Path("music.mp3")
+        music_volume = "0.045"
+
+    cmd = ["ffmpeg", "-y", "-i", str(D / "voice.wav"),
+           "-stream_loop", "-1", "-i", str(music_path)]
+    filters = [
+        "[0:a]loudnorm=I=-14:TP=-1.5:LRA=11[voice]",
+        f"[1:a]volume={music_volume}[music]",
+    ]
+    mix_inputs = ["[voice]", "[music]"]
+    sfx_path = D / "transitions.wav"
+    if sfx_path.is_file():
+        cmd += ["-i", str(sfx_path)]
+        filters.append("[2:a]volume=0.75[sfx]")
+        mix_inputs.append("[sfx]")
+
+    filters.append(
+        "".join(mix_inputs)
+        + f"amix=inputs={len(mix_inputs)}:duration=first:normalize=0,alimiter=limit=0.95[a]"
+    )
+    sh(cmd + ["-filter_complex", ";".join(filters), "-map", "[a]", "-ar", "44100",
+              "-c:a", "aac", "-b:a", "192k", str(sound)])
+
+    # Burn captions into a full-bleed picture stream, then mux without re-encoding.
     sh(["ffmpeg", "-y", "-i", str(D / "full.mp4"), "-an", "-vf", f"ass={D}/subs.ass",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", str(picture)])
     sh(["ffmpeg", "-y", "-i", str(picture), "-i", str(sound), "-map", "0:v", "-map", "1:a",
         "-c", "copy", "-movflags", "+faststart", final])
     missing = audio_missing(final)
     print(f"{final}: audio missing {missing:.2f}s")
-    if missing > 0.5:  # لا ننشر فيديو صوته متقطع
+    if missing > 0.5:
         raise RuntimeError(f"audio has holes: {missing:.1f}s missing")
 
 
 def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     D = W / tag
     D.mkdir(exist_ok=True)
-    events, starts, videos, audios, t0 = [], [], [], [], 0.0
     short = tag == "short"
+    if short and abs((w / max(h, 1)) - (9 / 16)) > 0.015:
+        raise ValueError("Shorts must be rendered full-bleed at a 9:16 aspect ratio")
+    if short:
+        cut = min(float(cut), 2.5)
+    events, starts, videos, audios, t0 = [], [], [], [], 0.0
+    sfx_times = []
     parts = [(raw, tighten(raw, timed, SHORT_PAUSE if short else PAUSE)) for raw, timed in narrate(scenes, D)]
     if short:
         factor = short_tempo(sum(dur(raw) for raw, _ in parts))
         parts = [(raw, speed_up(raw, timed, factor)) for raw, timed in parts]
         print(f"short voice tempo: x{factor:.2f}")
     for i, (sc, (raw, timed)) in enumerate(zip(scenes, parts)):
+        if i == 0:
+            sfx_times.append(0.35)
+        else:
+            sfx_times.append(t0)
         aw = D / f"p{i}.wav"
         voice = dur(raw)
         # شاشة النهاية 6 ثوانٍ على الأقل، لتتسع لزر الاشتراك الذي يضاف من يوتيوب
@@ -888,6 +965,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         clips = [D / f"c{i}_{j}.mp4" for j in range(n)]
         pixabay(sc["visual_query_en"], clips, vertical=h > w, say=sc["narration"])
         for j, c in enumerate(clips):
+            if j:
+                sfx_times.append(t0 + (frames * j / n) / FPS)
             o = D / f"s{i}_{j}.mp4"
             count = frames * (j + 1) // n - frames * j // n
             # تقريب أو إبعاد بطيء بالتناوب، مع تحسين خفيف للألوان
@@ -913,6 +992,7 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "videos.txt"), "-c", "copy", str(D / "full.mp4")])
     sh(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(D / "audios.txt"), "-c", "copy", str(D / "voice.wav")])
     ass_file(D / "subs.ass", events, w, h, style)
+    make_transition_sfx(D / "transitions.wav", sfx_times, t0)
 
     final = f"final_{tag}.mp4"
     mux(D, final)
@@ -1131,33 +1211,12 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             except Exception as e:
                 print("photo error:", e)
     if img is None:
-        if os.environ.get("THUMBNAIL_RENDER_ONLY") == "true":
-            raise RuntimeError("No topic-matched thumbnail background found; refusing generic fallback")
-        total = dur(LONG / "full.mp4")
-        best, best_score = None, -1
-        for k in range(8):
-            fr = W / f"fr{k}.jpg"
-            try:
-                sh(["ffmpeg", "-y", "-ss", f"{total * (k + 0.5) / 8:.2f}", "-i", str(LONG / "full.mp4"),
-                    "-frames:v", "1", str(fr)])
-                im = Image.open(fr).convert("RGB").resize((320, 180))
-                sat = ImageStat.Stat(im.convert("HSV")).mean[1]
-                con = ImageStat.Stat(im.convert("L")).stddev[0]
-                if sat + con > best_score:
-                    best, best_score = fr, sat + con
-            except Exception:
-                pass
-        if best is None:
-            sh(["ffmpeg", "-y", "-ss", "2", "-i", str(LONG / "full.mp4"), "-frames:v", "1", str(W / "frame.jpg")])
-            best = W / "frame.jpg"
-        img = ImageOps.fit(Image.open(best).convert("RGB"), (W_, H_))
-        img = ImageEnhance.Color(img).enhance(1.5)
-        img = ImageEnhance.Contrast(img).enhance(1.2)
+        raise RuntimeError("No topic-matched thumbnail background found; refusing unrelated video-frame fallback")
 
     # لا نقص الجملة من وسطها (كان يظهر "هل يؤثر القمر على")، ولا ننتهي بحرف معلّق
-    words = title.split()[:6]
-    while words and words[-1] in ("على", "في", "من", "إلى", "الى", "عن", "مع", "أن", "ان", "لا", "هل", "و", "أو"):
-        words.pop()
+    words = title.split()
+    if not 2 <= len(words) <= 3:
+        raise ValueError("Thumbnail text must contain exactly 2–3 Arabic words")
     if words:
         # تعتيم علوي خفيف خلف النص فقط، وبقية الصورة تبقى زاهية
         ov = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
@@ -1192,7 +1251,7 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
         font = get_font(fs)
         lines = wrap(font)
         lh = int(fs * 1.4)
-        y0 = 360 if vertical else 20
+        y0 = 140 if vertical else 20
         bold, edge = max(2, fs // 50), max(8, fs // 13)
         for i, ln in enumerate(lines):
             parts = ln.split()
@@ -1263,19 +1322,18 @@ def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
 PUBLISH_UTC = (14, 53)  # 5:53 مساءً بتوقيت اليمن والسعودية
 
 
-def publish_status():
-    """يُرفع الفيديو مجدولًا لوقت ذروة المشاهدة. إن فات الوقت (تشغيل يدوي مثلًا) يُنشر فورًا."""
-    privacy = os.environ.get("PRIVACY") or "public"
-    status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
-    now = datetime.now(timezone.utc)
-    at = now.replace(hour=PUBLISH_UTC[0], minute=PUBLISH_UTC[1], second=0, microsecond=0)
-    if privacy == "public" and at - now > timedelta(minutes=30):
-        status.update(privacyStatus="private", publishAt=at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+def publish_status(not_before=None):
+    """Schedule public uploads for the next daily 17:53 Yemen-time slot."""
+    status = youtube_status(
+        privacy=os.environ.get("PRIVACY") or "public",
+        not_before=not_before,
+    )
+    if status.get("publishAt"):
         print("scheduled for", status["publishAt"])
     return status
 
 
-def upload(yt, path, title, description, tags, loc=None):
+def upload(yt, path, title, description, tags, loc=None, status=None):
     def send(with_loc):
         body = {
             "snippet": {
@@ -1286,7 +1344,7 @@ def upload(yt, path, title, description, tags, loc=None):
                 "defaultLanguage": "ar",
                 "defaultAudioLanguage": "ar",
             },
-            "status": publish_status(),
+            "status": status or publish_status(),
         }
         part = "snippet,status"
         if with_loc:
@@ -1352,7 +1410,7 @@ def thumbnail():
 
 def short_thumbnail(sd):
     queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in sd["scenes"][:3]]
-    return make_thumb(sd.get("hook_text") or d.get("thumb_text") or d["title"], out="thumb_short.jpg",
+    return make_thumb(sd.get("thumb_text") or d.get("thumb_text") or d["title"], out="thumb_short.jpg",
                       accent=d.get("thumb_accent"), photo_query=queries, vertical=True, subject=d["topic"])
 
 
@@ -1418,8 +1476,11 @@ sources = "\n".join(d.get("sources", []))
 long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
                      {"es": "\n\n" + sources + "\n\nVideos: " + CREDITS,
                       "pt": "\n\n" + sources + "\n\nVídeos: " + CREDITS})
+long_status = publish_status()
 resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
-              loc=long_loc)
+              loc=long_loc, status=long_status)
+long_go_live = publication_time(long_status)
+print("long planned go-live:", long_go_live.isoformat())
 print("long video uploaded:", resp["id"])
 hist.append(d["topic"])
 json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -1448,8 +1509,9 @@ if sd and sd.get("scenes"):
         s_loc = add_langs(s_loc, s_title, s_desc, sd,
                           {"es": "\n\nVideo completo" + link + "Videos: " + CREDITS,
                            "pt": "\n\nVídeo completo" + link + "Vídeos: " + CREDITS}, " #Shorts")
-        sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
-        print("short uploaded:", sr["id"])
+        short_status = publish_status(not_before=long_go_live + timedelta(hours=48))
+        sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc, status=short_status)
+        print("short uploaded:", sr["id"], "| planned go-live:", short_status.get("publishAt", "not scheduled by privacy setting"))
         if short_cover:
             try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
                 time.sleep(180)
