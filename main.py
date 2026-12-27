@@ -960,7 +960,7 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
 
         # المشاهدون يبدأون المغادرة بين الثانية 6 و12: لقطات أسرع في افتتاح الـShort
         step = cut * 0.6 if short and i == 0 else cut
-        n = max(1, round(L / step))
+        n = max(1, math.ceil(L / step))
         clips = [D / f"c{i}_{j}.mp4" for j in range(n)]
         pixabay(sc["visual_query_en"], clips, vertical=h > w, say=sc["narration"])
         for j, c in enumerate(clips):
@@ -1432,6 +1432,7 @@ def select_best_thumbnail_frame(video_path, topic, vertical=False):
     for i in range(candidate_count):
         at = total * (i + 0.5) / candidate_count
         frame = folder / f"candidate_{i:02d}.jpg"
+        frame.unlink(missing_ok=True)  # never rank a stale frame from an earlier video
         try:
             sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", str(video_path),
                 "-frames:v", "1", "-vf", f"scale={width}:-2:flags=lanczos", str(frame)])
