@@ -34,7 +34,7 @@
 | Shorts | 4,914 | 3,013 | 1,437 minutes | 24 seconds |
 | Long-form (video on demand) | 75 | 52 | 44 minutes | 47 seconds |
 
-These totals are a separate 30-day Studio report. They do not include CTR, impressions, retention curves, swipe-away rate, or video-level diagnostics; do not infer those metrics from this table. The full vidIQ channel-audit report was unavailable at retrieval time because the connected account had only 5 credits remaining and that audit costs 10 credits (no credits were charged for the failed attempt).
+These totals are a separate 30-day Studio report. They do not include CTR, impressions, retention curves, swipe-away rate, or video-level diagnostics; do not infer those metrics from this table. A fresh vidIQ channel-audit attempt on 2026-12-27 was blocked because the connected account had 0 credits and the audit requires 10; no credits were charged. The metrics above are the last saved report, not a newly refreshed audit. A separate free connected-channel profile lookup still showed 17 subscribers, 6,188 lifetime views and 16 videos on 2026-12-27; that profile snapshot is not private analytics.
 
 ## Measurement cautions
 
