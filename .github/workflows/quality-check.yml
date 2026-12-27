@@ -16,7 +16,12 @@ on:
     paths:
       - 'main.py'
       - 'media_quality.py'
+      - 'production_schedule.py'
+      - 'publish.py'
+      - 'prompt.txt'
       - 'test_media_quality.py'
+      - 'test_publishing_schedule.py'
+      - 'thumbs.py'
       - '.github/workflows/quality-check.yml'
 permissions:
   contents: read
