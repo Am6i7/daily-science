@@ -41,7 +41,21 @@ silence_start: 129.224331
 silence_end: 130.986576 | silence_duration: 1.762245
 stream|codec_type=video|duration=130.966016|nb_frames=3929
 stream|codec_type=audio|sample_rate=44100|duration=130.982993|nb_frames=5009
-audio holes 0 total 0.00s
+long packet at 14.49 len 2.985
+jump 14.49 -> 17.47
+long packet at 19.24 len 2.960
+jump 19.24 -> 22.20
+long packet at 27.98 len 2.954
+jump 27.98 -> 30.94
+long packet at 39.53 len 2.941
+jump 39.53 -> 42.47
+long packet at 44.23 len 2.960
+jump 44.23 -> 47.19
+long packet at 128.04 len 0.040
+jump 128.04 -> 128.08
+packets 5009 long 6 extra 14.70 jumps 6
+decoded 116.29s
+ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
 --- final_short duration=35.300000
 silence_start: 4.57288
 silence_end: 6.431905 | silence_duration: 1.859025
@@ -53,7 +67,11 @@ silence_start: 30.190998
 silence_end: 30.699342 | silence_duration: 0.508345
 stream|codec_type=video|duration=35.233008|nb_frames=1057
 stream|codec_type=audio|sample_rate=44100|duration=35.300000|nb_frames=1519
-audio holes 0 total 0.00s
+long packet at 32.32 len 0.090
+jump 32.32 -> 32.41
+packets 1519 long 1 extra 0.07 jumps 1
+decoded 35.25s
+ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
 === run 51924303629 2026-12-26T08:51:37Z 40fcb1c
 2026-12-26T09:06:21.1812567Z aligned 221/248 words
 2026-12-26T09:06:21.1812980Z voice: gemini-3.8-flash-tts (attempt 1/2)
@@ -89,7 +107,29 @@ silence_start: 129.958413
 silence_end: 131.711111 | silence_duration: 1.752698
 stream|codec_type=video|duration=131.666667|nb_frames=3950
 stream|codec_type=audio|sample_rate=44100|duration=131.693991|nb_frames=4531
-audio holes 0 total 0.00s
+long packet at 4.30 len 2.968
+jump 4.30 -> 7.26
+long packet at 9.03 len 2.960
+jump 9.03 -> 11.99
+long packet at 14.08 len 2.939
+jump 14.08 -> 17.02
+long packet at 29.88 len 3.006
+jump 29.88 -> 32.89
+long packet at 34.68 len 2.960
+jump 34.68 -> 37.64
+long packet at 56.10 len 2.979
+jump 56.10 -> 59.07
+long packet at 60.86 len 2.960
+jump 60.86 -> 63.82
+long packet at 85.00 len 2.972
+jump 85.00 -> 87.97
+long packet at 89.74 len 2.960
+jump 89.74 -> 92.70
+long packet at 128.76 len 0.051
+jump 128.76 -> 128.81
+packets 4531 long 10 extra 26.52 jumps 10
+decoded 105.19s
+ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
 --- final_short duration=21.600000
 silence_start: 3.651111
 silence_end: 4.614059 | silence_duration: 0.962948
@@ -99,4 +139,8 @@ silence_start: 15.15195
 silence_end: 16.258798 | silence_duration: 1.106848
 stream|codec_type=video|duration=21.533333|nb_frames=646
 stream|codec_type=audio|sample_rate=44100|duration=21.600000|nb_frames=929
-audio holes 0 total 0.00s
+long packet at 18.62 len 0.090
+jump 18.62 -> 18.71
+packets 929 long 1 extra 0.07 jumps 1
+decoded 21.55s
+ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
