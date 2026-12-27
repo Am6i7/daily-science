@@ -1,5 +1,7 @@
 """ينشر فيديو التجربة نفسه (ملفات preview) دون صنعه من جديد."""
 import os, json
+from datetime import timedelta
+from production_schedule import youtube_status, publication_time
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
@@ -14,7 +16,7 @@ def clean(s):
     return str(s).replace("<", "").replace(">", "")
 
 
-def upload(yt, path, title, description, tags):
+def upload(yt, path, title, description, tags, status=None):
     kept, size = [], 0
     for t in map(clean, tags):
         size += len(t) + 3
@@ -25,7 +27,7 @@ def upload(yt, path, title, description, tags):
                     "description": clean(description).encode()[:5000].decode("utf-8", "ignore"),
                     "tags": kept, "categoryId": "27",
                     "defaultLanguage": "ar", "defaultAudioLanguage": "ar"},
-        "status": {"privacyStatus": os.environ.get("PRIVACY") or "public", "selfDeclaredMadeForKids": False},
+        "status": status or youtube_status(privacy=os.environ.get("PRIVACY") or "public"),
     }
     req = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(path, chunksize=8 * 1024 * 1024, resumable=True))
@@ -39,8 +41,10 @@ creds = Credentials(None, refresh_token=os.environ["YTREFRESH"], client_id=os.en
                     client_secret=os.environ["YTCLIENTSECRET"], token_uri="https://oauth2.googleapis.com/token")
 yt = build("youtube", "v3", credentials=creds)
 
-vid = upload(yt, "preview/final_long.mp4", d["title"], d["final_description"], d.get("tags", [])[:15])
-print("long video uploaded:", vid)
+long_status = youtube_status(privacy=os.environ.get("PRIVACY") or "public")
+vid = upload(yt, "preview/final_long.mp4", d["title"], d["final_description"], d.get("tags", [])[:15], status=long_status)
+long_go_live = publication_time(long_status)
+print("long video uploaded:", vid, "| planned go-live:", long_go_live.isoformat())
 hist.append(d["topic"])
 json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 try:
@@ -51,9 +55,13 @@ except Exception as e:
 
 if os.path.exists("preview/final_short.mp4"):
     sd = d.get("short") or {}
+    short_status = youtube_status(
+        privacy=os.environ.get("PRIVACY") or "public",
+        not_before=long_go_live + timedelta(hours=48),
+    )
     short_id = upload(yt, "preview/final_short.mp4",
                       (sd.get("title") or d["title"])[:88] + " #Shorts",
                       (sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/" + vid
                       + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay",
-                      d.get("tags", [])[:10] + ["Shorts"])
-    print("short uploaded:", short_id)
+                      d.get("tags", [])[:10] + ["Shorts"], status=short_status)
+    print("short uploaded:", short_id, "| planned go-live:", short_status.get("publishAt", "not scheduled by privacy setting"))
