@@ -34,7 +34,9 @@ jobs:
               ffmpeg -v error -y -i $f -vn -ac 1 -b:a 48k audio/${id}_$n.mp3
               ffprobe -v error -show_entries stream=codec_type,duration,nb_frames,sample_rate -of compact $f | tee -a $R
               ffprobe -v error -select_streams a -show_entries packet=pts_time,duration_time -of csv=p=0 $f \
-                | awk -F, 'NR>1 && $1-e>0.05{n++; s+=$1-e; if(n<=40) printf "hole at %.2f len %.2f\n", e, $1-e} {e=$1+$2} END{printf "audio holes %d total %.2fs\n", n, s}' | tee -a $R
+                | awk -F, '{if($2>0.03){n++; s+=$2-0.0232; if(n<=40) printf "long packet at %.2f len %.3f\n",$1,$2} if(NR>1 && ($1-p>0.03)){m++; if(m<=40) printf "jump %.2f -> %.2f\n",p,$1} p=$1; c++} END{printf "packets %d long %d extra %.2f jumps %d\n",c,n,s,m}' | tee -a $R
+              ffmpeg -v error -i $f -vn -f s16le -ac 1 -ar 8000 - | wc -c | awk '{printf "decoded %.2fs\n",$1/16000}' | tee -a $R
+              ffmpeg -version | head -1 | tee -a $R
             done
           done
       - run: |
