@@ -1463,6 +1463,9 @@ if sd and short_path:
         print("Short thumbnail generation skipped:", str(e)[:200])
         short_cover = None
 
+if cover is None and not DRY_RUN:
+    raise QualityGateError("No topic-matched long-form thumbnail was generated; refusing to upload without a designed cover")
+
 if DRY_RUN:
     pathlib.Path("metadata.json").write_text(
         json.dumps({**d, "final_description": desc, "quality_report": quality_results}, ensure_ascii=False, indent=1), encoding="utf-8")
