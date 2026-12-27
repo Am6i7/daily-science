@@ -1028,6 +1028,8 @@ def make_thumb(title, out="thumb.jpg", art_prompt=None, accent=None, photo_query
             except Exception as e:
                 print("photo error:", e)
     if img is None:
+        if os.environ.get("THUMBNAIL_RENDER_ONLY") == "true":
+            raise RuntimeError("No topic-matched thumbnail background found; refusing generic fallback")
         total = dur(LONG / "full.mp4")
         best, best_score = None, -1
         for k in range(8):
