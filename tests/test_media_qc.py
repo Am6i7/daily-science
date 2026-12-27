@@ -149,7 +149,7 @@ class FullPayloadContractTests(unittest.TestCase):
             validate_long_payload(payload)
 
     def test_rejects_wrong_long_word_count(self):
-        with self.assertRaisesRegex(ValueError, "300 to 380 words"):
+        with self.assertRaisesRegex(ValueError, "350 to 380 words"):
             validate_long_payload(valid_long_payload(), min_words=350, max_words=380)
 
     def test_rejects_visual_query_that_is_not_short_english_phrase(self):
