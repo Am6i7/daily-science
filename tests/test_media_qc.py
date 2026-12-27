@@ -1,0 +1,70 @@
+import json
+import unittest
+from types import SimpleNamespace
+
+from media_qc import validate_short_payload, validate_media_file
+
+
+def scenes(words=70, count=4):
+    phrases = [
+        "يملك هذا الكائن قدرة علمية مدهشة للغاية",
+        "ويستخدمها بطريقة لم يتوقعها العلماء من قبل",
+        "ثم تكشف التجارب سبب هذه الظاهرة الغريبة",
+        "وهكذا نفهم كيف تعمل هذه الآلية الطبيعية",
+        "وهذه هي المفاجأة التي تكمل القصة العلمية",
+    ]
+    out = []
+    for i in range(count):
+        out.append({"narration": phrases[i], "visual_query_en": "octopus underwater"})
+    current = sum(len(x["narration"].split()) for x in out)
+    while current < words:
+        out[-1]["narration"] += " ويضيف ذلك دليلاً مهماً لفهم الظاهرة"
+        current = sum(len(x["narration"].split()) for x in out)
+    return out
+
+
+class ShortPayloadTests(unittest.TestCase):
+    def test_accepts_valid_short(self):
+        short = {"scenes": scenes(70, 4)}
+        self.assertEqual(validate_short_payload(short), 70)
+
+    def test_rejects_wrong_scene_count(self):
+        with self.assertRaisesRegex(ValueError, "4 to 5"):
+            validate_short_payload({"scenes": scenes(70, 3)})
+
+    def test_rejects_too_few_words(self):
+        with self.assertRaisesRegex(ValueError, "60 to 90"):
+            validate_short_payload({"scenes": scenes(30, 4)})
+
+    def test_rejects_opening_over_eight_words(self):
+        ss = scenes(70, 4)
+        ss[0]["narration"] = "هذه جملة افتتاحية طويلة جداً تتكون من أكثر من ثماني كلمات"
+        with self.assertRaisesRegex(ValueError, "no more than 8"):
+            validate_short_payload({"scenes": ss})
+
+
+class RenderedMediaTests(unittest.TestCase):
+    def test_requires_both_streams_and_runs_decode_check(self):
+        calls = []
+        payload = {"format": {"duration": "42.5"},
+                   "streams": [{"codec_type": "video", "width": 1080, "height": 1920},
+                               {"codec_type": "audio", "sample_rate": "44100"}]}
+        def runner(args, **kwargs):
+            calls.append(args[0])
+            if args[0] == "ffprobe":
+                return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        self.assertEqual(validate_media_file("fake.mp4", runner=runner), 42.5)
+        self.assertEqual(calls, ["ffprobe", "ffmpeg"])
+
+    def test_rejects_audio_only_file(self):
+        payload = {"format": {"duration": "9"},
+                   "streams": [{"codec_type": "audio", "sample_rate": "44100"}]}
+        def runner(args, **kwargs):
+            return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+        with self.assertRaisesRegex(ValueError, "both video and audio"):
+            validate_media_file("audio.mp4", runner=runner)
+
+
+if __name__ == "__main__":
+    unittest.main()
