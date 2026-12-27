@@ -67,6 +67,14 @@ class ScriptQualityTests(unittest.TestCase):
         payload["scenes"] = payload["scenes"][:3]
         self.assertFalse(audit_script(payload)["passed"])
 
+    def test_slow_or_padded_short_opening_is_sent_for_repair(self):
+        for opening in ("هَلْ تَعْلَمُ أَنَّ لِلْأُخْطُبُوطِ ثَلَاثَةَ قُلُوبٍ.",
+                        " ".join(["كلمة"] * 15)):
+            payload = valid_payload()
+            payload["short"]["scenes"][0]["narration"] = opening
+            result = audit_script(payload)
+            self.assertTrue(any("أول جملة" in x for x in result["fixable"]), opening)
+
     def test_missing_media_file_fails_without_running_ffprobe(self):
         result = audit_media(Path("does-not-exist.mp4"), "long")
         self.assertFalse(result["passed"])

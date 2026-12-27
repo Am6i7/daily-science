@@ -25,6 +25,17 @@ def _words(text: str) -> int:
     return len(str(text or "").split())
 
 
+def _weak_opening(narration: str) -> str | None:
+    """يعيد سبب ضعف الجملة الأولى في الـShort، أو None."""
+    plain = re.sub(r"[\u064B-\u0652\u0670\u0640]", "", str(narration or "")).strip()
+    first = re.split(r"[.!؟?؛]", plain, maxsplit=1)[0].strip()
+    if len(first.split()) > 9:
+        return "أول جملة في الـShort يجب ألا تزيد عن 8 كلمات"
+    if re.match(r"(هل (تعلم|تعرف|تصدق)|تخيل|في هذا|مرحبا|اليوم)(\s|[،,:]|$)", first):
+        return "أول جملة في الـShort تبدأ بتمهيد؛ ابدأ بالحقيقة المدهشة مباشرة"
+    return None
+
+
 def audit_script(data: dict[str, Any]) -> dict[str, Any]:
     """Validate content constraints already promised by prompt.txt.
 
@@ -85,6 +96,9 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
             fixable.append("عنوان الشورت مفقود")
         elif len(short_title) > 60:
             fixable.append("عنوان الشورت يتجاوز 60 حرفًا قبل وسم Shorts")
+        opening = short_scenes[0].get("narration") if isinstance(short_scenes[0], dict) else ""
+        if weak := _weak_opening(opening):
+            fixable.append(weak)
         hook = str(short.get("hook_text") or "").strip()
         if hook and not 2 <= _words(hook) <= 4:
             warnings.append("عبارة افتتاح الشورت لا تتكون من 2–4 كلمات")

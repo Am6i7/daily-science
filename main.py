@@ -666,7 +666,7 @@ def silent_gaps(path, limit=1.5):
 LEAD, PAUSE, TAIL = 0.08, 0.35, 0.15
 
 
-def tighten(wav, timed):
+def tighten(wav, timed, pause=PAUSE):
     """يقص السكتات الطويلة من صوت المشهد ويزيح توقيت الترجمة بالمقدار نفسه."""
     r = subprocess.run(["ffmpeg", "-i", str(wav), "-af", "silencedetect=noise=-35dB:d=0.4", "-f", "null", "-"],
                        capture_output=True, text=True, errors="replace")
@@ -685,7 +685,7 @@ def tighten(wav, timed):
         elif b > length - 0.05:
             x, y = a + TAIL, length
         else:
-            x, y = a + PAUSE / 2, b - PAUSE / 2
+            x, y = a + pause / 2, b - pause / 2
         if y - x > 0.02:
             cuts.append((x, y))
     if not cuts:
@@ -704,6 +704,22 @@ def tighten(wav, timed):
 
     print(f"trimmed {sum(y - x for x, y in cuts):.2f}s of silence")
     return [(move(a), move(b), w) for a, b, w in timed]
+
+
+SHORT_PAUSE, SHORT_TARGET = 0.22, 34.0  # ثانية
+
+
+def short_tempo(seconds):
+    """تسريع خفيف لصوت الـShort (6% إلى 15%) حتى يقترب من SHORT_TARGET ويبقى طبيعيًا."""
+    return min(1.15, max(1.06, seconds / SHORT_TARGET))
+
+
+def speed_up(wav, timed, factor):
+    """يسرّع الصوت دون تغيير طبقته، ويعدّل توقيت الترجمة بالنسبة نفسها."""
+    fast = wav.with_name(wav.stem + "_fast.wav")
+    sh(["ffmpeg", "-y", "-i", str(wav), "-af", f"atempo={factor:.3f}", "-ar", "44100", "-ac", "1", str(fast)])
+    fast.replace(wav)
+    return [(a / factor, b / factor, w) for a, b, w in timed]
 
 
 gemini_voice = os.environ.get("VOICEENGINE") != "edge"
@@ -850,9 +866,14 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     D = W / tag
     D.mkdir(exist_ok=True)
     events, starts, videos, audios, t0 = [], [], [], [], 0.0
-    for i, (sc, (raw, timed)) in enumerate(zip(scenes, narrate(scenes, D))):
+    short = tag == "short"
+    parts = [(raw, tighten(raw, timed, SHORT_PAUSE if short else PAUSE)) for raw, timed in narrate(scenes, D)]
+    if short:
+        factor = short_tempo(sum(dur(raw) for raw, _ in parts))
+        parts = [(raw, speed_up(raw, timed, factor)) for raw, timed in parts]
+        print(f"short voice tempo: x{factor:.2f}")
+    for i, (sc, (raw, timed)) in enumerate(zip(scenes, parts)):
         aw = D / f"p{i}.wav"
-        timed = tighten(raw, timed)
         voice = dur(raw)
         # شاشة النهاية 6 ثوانٍ على الأقل، لتتسع لزر الاشتراك الذي يضاف من يوتيوب
         frames = int(max(voice + 0.12, 6 if sc.get("outro") else 0) * FPS) + 1
@@ -862,7 +883,7 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         audios.append(f"file '{aw.name}'")
 
         # المشاهدون يبدأون المغادرة بين الثانية 6 و12: لقطات أسرع في افتتاح الـShort
-        step = cut * 0.6 if tag == "short" and i == 0 else cut
+        step = cut * 0.6 if short and i == 0 else cut
         n = max(1, round(L / step))
         clips = [D / f"c{i}_{j}.mp4" for j in range(n)]
         pixabay(sc["visual_query_en"], clips, vertical=h > w, say=sc["narration"])
@@ -870,7 +891,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
             o = D / f"s{i}_{j}.mp4"
             count = frames * (j + 1) // n - frames * j // n
             # تقريب أو إبعاد بطيء بالتناوب، مع تحسين خفيف للألوان
-            zoom = f"(1+0.08*{'n' if j % 2 == 0 else f'max(0,{count}-n)'}/{count})"
+            amp = 0.14 if short else 0.08  # حركة أوضح في الـShort، خاصة للصور الثابتة
+            zoom = f"(1+{amp}*{'n' if j % 2 == 0 else f'max(0,{count}-n)'}/{count})"
             sh(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-an",
                 "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
                        f"fps={FPS},scale=w='2*trunc({w}*{zoom}/2)':h='2*trunc({h}*{zoom}/2)':eval=frame,"
@@ -1335,7 +1357,7 @@ def short_thumbnail(sd):
 
 
 def short_video(sd):
-    return build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3, cut=2.8, hook=sd.get("hook_text"))[0]
+    return build_video(sd["scenes"], "short", 1080, 1920, SHORT_STYLE, 3, cut=2.4, hook=sd.get("hook_text"))[0]
 
 
 sd = d.get("short")
