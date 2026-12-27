@@ -41,9 +41,10 @@ if sys.argv[1] == "render":
             continue
         try:  # فشل صورة واحدة لا يضيّع الباقي
             g["make_thumb"](text, out=str(out / f"{vid}.jpg"), art_prompt=art_prompt, photo_query=query,
-                            vertical=vid in shorts, subject=subject)
+                            vertical=vid in shorts, subject=subject, allow_video_frame_fallback=False)
             if vid in ("QXEmo2mX3Tg", "hU3ccKgjGuk"):  # نسخة بلا كتابة للمقارنة
-                g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject)
+                g["make_thumb"]("", out=str(out / f"{vid}_notext.jpg"), photo_query=query, subject=subject,
+                                allow_video_frame_fallback=False)
             print(time.strftime("%H:%M:%S"), "rendered", vid)
             publish()
         except Exception as e:
@@ -73,13 +74,25 @@ else:  # يرفع الصور المعتمدة المنتظرة، ويكمل في
     left, failed = list(ids), 0
     for vid in ids[:limit]:  # نترك متسعًا لصور الفيديو اليومي
         try:
-            yt.thumbnails().set(videoId=vid,
-                                media_body=MediaFileUpload(f"thumbs_approved/{vid}.jpg")).execute()
+            thumb_path = pathlib.Path(f"thumbs_approved/{vid}.jpg")
+            if not thumb_path.is_file():
+                raise FileNotFoundError(f"approved thumbnail is missing: {thumb_path.name}")
+            if thumb_path.stat().st_size >= 2_000_000:
+                raise ValueError(f"thumbnail exceeds 2 MB: {thumb_path.name}")
+            from PIL import Image
+            with Image.open(thumb_path) as picture:
+                if picture.format != "JPEG" or picture.size not in {(1280, 720), (1080, 1920)}:
+                    raise ValueError(f"unsupported thumbnail format or dimensions: {picture.format} {picture.size}")
+            yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(thumb_path))).execute()
         except HttpError as e:
             print("failed", vid, str(e)[:300])
             if e.resp.status == 429:  # بلغنا الحد: الباقي غدًا
                 break
             failed += 1
+            continue
+        except Exception as e:
+            failed += 1
+            print("failed", vid, type(e).__name__, str(e)[:180])
             continue
         left.remove(vid)
         print("uploaded", vid)
