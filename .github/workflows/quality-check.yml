@@ -1,0 +1,29 @@
+name: Production Quality Check
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'main.py'
+      - 'media_quality.py'
+      - 'test_media_quality.py'
+      - '.github/workflows/quality-check.yml'
+  pull_request:
+    paths:
+      - 'main.py'
+      - 'media_quality.py'
+      - 'test_media_quality.py'
+      - '.github/workflows/quality-check.yml'
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile production code
+        run: python -m py_compile main.py media_quality.py test_media_quality.py
+      - name: Run quality-gate tests
+        run: python -m unittest -v test_media_quality
