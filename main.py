@@ -802,11 +802,12 @@ def ass_file(path, events, w, h, style):
     fmt = ("Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,"
            "BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding")
     base = "Noto Naskh Arabic,{},{},&H00000000,&H80000000,-1,1,{},2,{},60,60,{},-1"
+    hook_base = "Noto Naskh Arabic,{},{},&H00000000,&H80000000,-1,1,{},2,8,60,60,{},-1"
     head = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0", "",
         "[V4+ Styles]", fmt,
         "Style: Sub," + base.format(size, "&H00FFFFFF", outline, 2, margin),
-        "Style: Hook," + base.format(int(size * 1.35), "&H0000DDFF", outline + 2, 8, 260), "",
+        "Style: Hook," + hook_base.format(int(size * 1.15), "&H0000DDFF", outline + 2, 140), "",
         "[Events]", "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
     ]
     body = [f"Dialogue: 0,{ts(a)},{ts(b)},{st},,0,0,0,,{text}" for a, b, st, text in events]
