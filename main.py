@@ -5,6 +5,7 @@ from google import genai
 import edge_tts
 from voice_engine import synthesize_azure
 from media_qc import validate_media_file, validate_short_payload
+from publishing import publish_pair
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
@@ -834,6 +835,10 @@ def chapters(scenes, starts, total):
 
 
 def ai_art(prompt, vertical=False):
+    # Quota exhaustion is a process-wide circuit breaker; thumbnails fall back to verified photos/video frames.
+    if getattr(ai_art, "_quota_exhausted", False):
+        print("image generation quota unavailable; using photo fallback")
+        return None
     import io
     from PIL import Image
     from google.genai import types
@@ -866,7 +871,13 @@ def ai_art(prompt, vertical=False):
                     print("art OK with", n)
                     return Image.open(io.BytesIO(p.inline_data.data)).convert("RGB")
         except Exception as e:
-            print("art failed", n, str(e)[:150])
+            message = str(e)
+            print("art failed", n, message[:150])
+            lowered = message.lower()
+            if any(marker in lowered for marker in ("429", "resource_exhausted", "quota", "rate limit")):
+                ai_art._quota_exhausted = True
+                print("image quota exhausted; switching to photo fallback for this run")
+                break
     return None
 
 
@@ -1120,14 +1131,17 @@ PUBLISH_UTC = (14, 53)  # موعد النشر الحالي: 17:53 بتوقيت �
 
 
 def publish_status():
-    """يجدوِل الفيديو للموعد المحدد؛ إذا فات الموعد يُنشر فورًا."""
+    """يحدد موعداً آمناً بعد رفع الملفين، مع إبقائهما خاصين حتى ينجح جدولهما معاً."""
     privacy = os.environ.get("PRIVACY") or "public"
     status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
-    now = datetime.now(timezone.utc)
-    at = now.replace(hour=PUBLISH_UTC[0], minute=PUBLISH_UTC[1], second=0, microsecond=0)
-    if privacy == "public" and at - now > timedelta(minutes=30):
+    if privacy == "public":
+        now = datetime.now(timezone.utc)
+        at = now.replace(hour=PUBLISH_UTC[0], minute=PUBLISH_UTC[1], second=0, microsecond=0)
+        # YouTube scheduled publishing needs a future time; if today's slot is too close/past, use tomorrow.
+        if at - now <= timedelta(minutes=30):
+            at += timedelta(days=1)
         status.update(privacyStatus="private", publishAt=at.strftime("%Y-%m-%dT%H:%M:%SZ"))
-        print("scheduled for", status["publishAt"])
+        print("pair scheduled for", status["publishAt"])
     return status
 
 
@@ -1142,7 +1156,8 @@ def upload(yt, path, title, description, tags, loc=None):
                 "defaultLanguage": "ar",
                 "defaultAudioLanguage": "ar",
             },
-            "status": publish_status(),
+            # Upload both assets as private first. They are scheduled only after BOTH uploads succeed.
+            "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False},
         }
         part = "snippet,status"
         if with_loc:
@@ -1250,9 +1265,7 @@ long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d[
                       "pt": "\n\n" + sources + "\n\nVídeos: " + CREDITS})
 resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
               loc=long_loc)
-print("long video uploaded:", resp["id"])
-hist.append(d["topic"])
-json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+print("long video uploaded privately:", resp["id"])
 cover = None
 try:
     cover = thumbnail()
@@ -1279,7 +1292,19 @@ if short_path:
                           {"es": "\n\nVideo completo" + link + "Videos: " + CREDITS,
                            "pt": "\n\nVídeo completo" + link + "Vídeos: " + CREDITS}, " #Shorts")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc)
-        print("short uploaded:", sr["id"])
+        print("short video uploaded privately:", sr["id"])
+
+        def update_video_status(video_id, status):
+            return yt.videos().update(
+                part="status", body={"id": video_id, "status": status}
+            ).execute()
+
+        # Publish as a pair. If either status update fails, publish_pair attempts to keep both private.
+        target_status = publish_status()
+        publish_pair(update_video_status, resp["id"], sr["id"], target_status)
+        hist.append(d["topic"])
+        json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print("both videos released/scheduled successfully")
         cover = None
         try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
             cover = short_thumbnail(sd)
@@ -1291,6 +1316,7 @@ if short_path:
             if cover:
                 queue_thumb(sr["id"], cover)
     except Exception as e:
-        print("short failed:", e)
+        print("short upload or pair scheduling failed; both videos should remain private:", e)
+        raise
 else:
     raise RuntimeError("Daily Short was not built; nothing was uploaded")
