@@ -1,8 +1,7 @@
 import io, json, os, time, requests
 from PIL import Image, ImageDraw
 H = {"User-Agent": "DailyScienceThumbnailRenderer/1.0 (https://github.com/Am6i7/daily-science)"}
-Q = {"sprite": "red sprite lightning", "veins": "veins wrist skin", "salt": "sea salt crystals beach ocean",
-     "proto": "Prototaxites reconstruction", "sun": "sun white disk photosphere sunspots"}
+Q = {"sprite": "sprite thunderstorm ESO", "sprite2": "red sprites atmosphere", "veins": "wrist veins", "veins2": "forearm veins", "salt": "salt crystals sea", "salt2": "salt pan ocean coast", "sun": "SDO HMI continuum sun"}
 os.makedirs("cand", exist_ok=True)
 meta = {}
 
@@ -14,10 +13,15 @@ def get(url, **kw):
         time.sleep(20 * (i + 1))
     return r
 
+def fetch(u):
+    r = get(u); r.raise_for_status(); return r.content
+
 for key, q in Q.items():
+    time.sleep(5)
     r = get("https://commons.wikimedia.org/w/api.php", params={
         "action": "query", "format": "json", "generator": "search", "gsrsearch": q + " filetype:bitmap",
         "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|size|extmetadata", "iiurlwidth": 960}).json()
+    print(key, "hits", len(r.get("query", {}).get("pages", {})), str(r.get("error", ""))[:100])
     pages = sorted(r.get("query", {}).get("pages", {}).values(), key=lambda p: p["index"])
     tiles = []
     for p in pages:
@@ -27,7 +31,7 @@ for key, q in Q.items():
         if info["width"] < 1000 or not any(x in lic for x in ("CC0", "Public domain", "CC BY")):
             continue
         try:
-            im = Image.open(io.BytesIO(get(info["thumburl"]).content)).convert("RGB")
+            im = Image.open(io.BytesIO(fetch(info["thumburl"]))).convert("RGB")
         except Exception as e:
             print("skip", p["title"], e); continue
         n = len(tiles)
@@ -45,4 +49,5 @@ for key, q in Q.items():
         sheet.paste(im, (x + 5, y + 18)); d.text((x + 6, y + 3), f"{key}{i}", fill="black")
     sheet.save(f"cand/{key}.jpg", quality=85)
     print(key, len(tiles))
+print("done")
 json.dump(meta, open("cand/meta.json", "w"), ensure_ascii=False, indent=1)
