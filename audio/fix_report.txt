@@ -9,6 +9,7 @@ trimmed 0.33s of silence
 trimmed 1.52s of silence
 trimmed 0.69s of silence
 trimmed 2.57s of silence
+final_long.mp4: audio missing -0.04s
 audio/51924303629_final_long.mp3 new: video 98.9s, audio missing -0.04s, voice.wav 98.9s
 audio/52084073866_final_long.mp3 old: video 120.3s, audio missing -0.00s, voice.wav 120.3s
 trimmed 0.56s of silence
@@ -21,4 +22,5 @@ trimmed 0.14s of silence
 trimmed 0.87s of silence
 trimmed 0.19s of silence
 trimmed 2.75s of silence
+final_long.mp4: audio missing -0.04s
 audio/52084073866_final_long.mp3 new: video 108.3s, audio missing -0.04s, voice.wav 108.3s
