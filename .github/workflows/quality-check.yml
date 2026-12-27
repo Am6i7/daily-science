@@ -5,14 +5,23 @@ on:
     paths:
       - 'main.py'
       - 'media_quality.py'
+      - 'production_schedule.py'
+      - 'publish.py'
+      - 'prompt.txt'
       - 'test_media_quality.py'
+      - 'test_publishing_schedule.py'
       - 'thumbs.py'
       - '.github/workflows/quality-check.yml'
   pull_request:
     paths:
       - 'main.py'
       - 'media_quality.py'
+      - 'production_schedule.py'
+      - 'publish.py'
+      - 'prompt.txt'
       - 'test_media_quality.py'
+      - 'test_publishing_schedule.py'
+      - 'thumbs.py'
       - '.github/workflows/quality-check.yml'
 permissions:
   contents: read
@@ -25,6 +34,6 @@ jobs:
         with:
           python-version: '3.11'
       - name: Compile production code
-        run: python -m py_compile main.py media_quality.py test_media_quality.py thumbs.py
+        run: python -m py_compile main.py media_quality.py production_schedule.py publish.py test_media_quality.py test_publishing_schedule.py thumbs.py
       - name: Run quality-gate tests
-        run: python -m unittest -v test_media_quality
+        run: python -m unittest -v test_media_quality test_publishing_schedule

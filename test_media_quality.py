@@ -7,26 +7,40 @@ from media_quality import audit_media, audit_script, write_quality_report
 
 
 def valid_payload():
-    long_line = " ".join(["معلومة"] * 34)
-    short_line = " ".join(["حقيقة"] * 15)
+    long_scenes = []
+    for i in range(9):
+        line = " ".join(
+            ["هذه", f"معلومة{i}", "توضح", "كيف", "تتغير", "الظاهرة", "عندما", f"يتحرك{i}", "النظام", "بسرعة"] * 3
+            + ["وهذا", "يحدث", "بسبب", f"عامل{i}"]
+        )
+        long_scenes.append({
+            "narration": line,
+            "visual_query_en": "space stars",
+            "chapter": f"الفصل {i}",
+        })
+    short_lines = [
+        "لِلْأُخْطُبُوطِ ثَلَاثَةُ قُلُوبٍ تَنْبِضُ دَاخِلَهُ. اثنان يرسلان الدم نحو الخياشيم والثالث يغذي بقية الجسم باستمرار",
+        "دمه أزرق لأن بروتين الهيموسيانين يحمل الأكسجين باستخدام النحاس بدل الحديد في خلايا الدم عنده",
+        "أذرعه تملك شبكة أعصاب واسعة وتستطيع تذوق الأشياء بملامستها دون الاعتماد الكامل على الدماغ المركزي",
+        "يبدل لونه وملمسه ليختفي بين الصخور والشعاب البحرية. فأي قدرة تراها الأدهش برأيك ولماذا تختارها؟",
+    ]
     return {
-        "topic": "موضوع علمي",
-        "title": "لماذا يحدث هذا في الفضاء؟",
-        "description": "شرح علمي مبسط للظاهرة.",
-        "sources": ["NASA — nasa.gov", "ESA — esa.int"],
-        "tags": ["فضاء", "علم", "فيزياء", "كواكب", "نجوم", "علوم", "معلومة", "حقائق"],
-        "thumb_text": "سر الفضاء",
-        "scenes": [
-            {"narration": long_line, "visual_query_en": "space stars", "chapter": "البداية"}
-            for _ in range(9)
-        ],
+        "format": "unusual_creature",
+        "topic": "غرائب الأخطبوط",
+        "title": "كيف يعيش الأخطبوط بقلوبه الثلاثة؟",
+        "description": "شرح علمي مبسط عن الأخطبوط.",
+        "sources": ["Smithsonian — si.edu", "Britannica — britannica.com"],
+        "tags": ["أخطبوط", "أحياء", "محيط", "كائنات", "علم", "بحر", "حيوانات", "علوم"],
+        "thumb_text": "نبض غريب",
+        "scenes": long_scenes,
         "short": {
-            "title": "حقيقة مدهشة عن الفضاء",
-            "description": "معلومة علمية سريعة.",
-            "hook_text": "سر مخفي",
+            "title": "لماذا دمه أزرق؟",
+            "description": "حقائق غريبة عن الأخطبوط.",
+            "hook_text": "لماذا يملك ثلاثة قلوب؟",
+            "thumb_text": "دم أزرق",
             "scenes": [
-                {"narration": short_line, "visual_query_en": "space stars"}
-                for _ in range(4)
+                {"narration": line, "visual_query_en": "octopus ocean"}
+                for line in short_lines
             ],
         },
     }
@@ -53,14 +67,32 @@ class ScriptQualityTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(any("مصدرين" in item for item in result["errors"]))
 
-    def test_short_narration_is_repairable_not_blocking(self):
-        # the 2026-12-27 run produced 243 words: it must be repaired, not lose the day
+    def test_short_narration_requires_repair_before_publishing(self):
+        # A short script outside the target length must be repaired before publication.
         payload = valid_payload()
-        for scene in payload["scenes"]:
-            scene["narration"] = " ".join(["معلومة"] * 27)
+        for i, scene in enumerate(payload["scenes"]):
+            scene["narration"] = " ".join([f"معلومة{i}"] * 27)
         result = audit_script(payload)
-        self.assertTrue(result["passed"], result["errors"])
+        self.assertFalse(result["passed"])
         self.assertTrue(result["fixable"])
+
+    def test_duplicate_sentences_are_blocked(self):
+        payload = valid_payload()
+        payload["scenes"][1]["narration"] = payload["scenes"][0]["narration"]
+        result = audit_script(payload)
+        self.assertTrue(any("جملة مكررة" in item for item in result["errors"]))
+
+    def test_last_short_sentence_must_be_a_comment_question(self):
+        payload = valid_payload()
+        payload["short"]["scenes"][-1]["narration"] = "هذه نهاية لا تطرح سؤالًا على الجمهور."
+        result = audit_script(payload)
+        self.assertTrue(any("سؤال ذكي" in item for item in result["fixable"]))
+
+    def test_thumbnail_phrase_must_not_repeat_the_title(self):
+        payload = valid_payload()
+        payload["thumb_text"] = "كيف يعيش"
+        result = audit_script(payload)
+        self.assertTrue(any("يكرر جزءًا من العنوان" in item for item in result["fixable"]))
 
     def test_truncated_script_is_blocked(self):
         payload = valid_payload()
@@ -73,7 +105,7 @@ class ScriptQualityTests(unittest.TestCase):
             payload = valid_payload()
             payload["short"]["scenes"][0]["narration"] = opening
             result = audit_script(payload)
-            self.assertTrue(any("أول جملة" in x for x in result["fixable"]), opening)
+            self.assertTrue(any("افتتاح" in x or "أول جملة" in x for x in result["fixable"]), opening)
 
     def test_missing_media_file_fails_without_running_ffprobe(self):
         result = audit_media(Path("does-not-exist.mp4"), "long")
