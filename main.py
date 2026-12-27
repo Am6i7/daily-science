@@ -807,9 +807,12 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
     else:
         audio = f"[1:a]{loud}[a]"
     # لا نضيف شريط تقدم أعلى الفيديو؛ نُبقي الصورة والترجمة فقط.
-    video = f"[0:v]ass={D}/subs.ass[v]"
+    # ثبّت إطار الإخراج النهائي على المقاس المطلوب واملأه بالقص دون أشرطة سوداء.
+    video = (f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,"
+             f"crop={w}:{h},setsar=1,ass={D}/subs.ass[v]")
     cmd += ["-filter_complex", f"{video};{audio}", "-map", "[v]", "-map", "[a]",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "192k",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+            "-r", str(FPS), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
             "-ar", "44100", "-movflags", "+faststart", final]
     sh(cmd)
     return final, starts, t0
