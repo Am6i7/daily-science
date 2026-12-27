@@ -4,7 +4,7 @@ import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave,
 from google import genai
 import edge_tts
 from voice_engine import synthesize_google_msa
-from media_qc import ass_style_line, fit_frame_filter, validate_media_file, validate_long_file, validate_short_payload
+from media_qc import ass_style_line, fit_frame_filter, validate_media_file, validate_long_file, validate_long_payload
 from publishing import publish_pair
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -139,19 +139,8 @@ def candidate_models():
 
 
 def check(x):
-    """يرفض المحتوى الناقص قبل بدء الرندر أو رفع أي فيديو."""
-    for k in ("title", "description", "topic", "scenes"):
-        if not x.get(k):
-            raise ValueError(f"missing field: {k}")
-    for sc in x["scenes"]:
-        if not sc.get("narration", "").strip() or not sc.get("visual_query_en"):
-            raise ValueError("incomplete scene")
-    short = x.get("short") or {}
-    if not short.get("scenes"):
-        raise ValueError("missing Short: both daily formats are required")
-    validate_short_payload(short)
+    validate_long_payload(x)
     return x
-
 
 def duplicate_of(x, model):
     """يعيد الموضوع السابق إن كانت فكرة الفيديو مكررة ولو بصياغة مختلفة، وإلا None."""
