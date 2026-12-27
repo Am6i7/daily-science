@@ -2,7 +2,7 @@ import json
 import unittest
 from types import SimpleNamespace
 
-from media_qc import validate_short_payload, validate_media_file
+from media_qc import fit_frame_filter, validate_short_payload, validate_media_file
 
 
 def scenes(words=70, count=4):
@@ -22,6 +22,22 @@ def scenes(words=70, count=4):
         current = sum(len(x["narration"].split()) for x in out)
     return out
 
+
+class FrameFitFilterTests(unittest.TestCase):
+    def test_portrait_layout_keeps_entire_source_in_foreground(self):
+        filters = fit_frame_filter(1080, 1920)
+        self.assertIn("force_original_aspect_ratio=decrease[fgf]", filters)
+        self.assertIn("boxblur=20:2[bgf]", filters)
+        self.assertIn("[bgf][fgf]overlay=", filters)
+        self.assertIn("setsar=1,fps=30", filters)
+
+    def test_landscape_layout_also_preserves_full_source(self):
+        filters = fit_frame_filter(1280, 720)
+        self.assertIn("scale=1280:720:force_original_aspect_ratio=decrease[fgf]", filters)
+
+    def test_rejects_invalid_frame_dimensions(self):
+        with self.assertRaisesRegex(ValueError, "must be positive"):
+            fit_frame_filter(0, 1920)
 
 class ShortPayloadTests(unittest.TestCase):
     def test_accepts_valid_short(self):
