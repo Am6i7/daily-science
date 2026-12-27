@@ -5,6 +5,7 @@ on:
       - 'main.py'
       - 'voice_engine.py'
       - 'media_qc.py'
+      - 'publishing.py'
       - 'tests/**'
       - '.github/workflows/video-quality.yml'
   pull_request:
@@ -12,6 +13,7 @@ on:
       - 'main.py'
       - 'voice_engine.py'
       - 'media_qc.py'
+      - 'publishing.py'
       - 'tests/**'
       - '.github/workflows/video-quality.yml'
   workflow_dispatch:
