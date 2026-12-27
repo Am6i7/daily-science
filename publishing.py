@@ -1,4 +1,4 @@
-"""Two-phase release helper for a daily long-form + Short pair."""
+"""Best-effort paired release helper; YouTube updates are not an atomic transaction."""
 
 
 def publish_pair(update_status, long_video_id, short_video_id, target_status):
