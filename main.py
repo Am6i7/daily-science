@@ -1430,7 +1430,7 @@ def select_best_thumbnail_frame(video_path, topic, vertical=False):
     folder.mkdir(parents=True, exist_ok=True)
     candidate_count = min(18, max(6, int(total / 3)))
     frames = []
-    width = 360 if vertical else 640
+    width = 720 if vertical else 1280
     for i in range(candidate_count):
         at = total * (i + 0.5) / candidate_count
         frame = folder / f"candidate_{i:02d}.jpg"
@@ -1488,9 +1488,16 @@ def thumbnail():
 def short_thumbnail(sd):
     queries = [d.get("thumb_query_en")] + [sc["visual_query_en"] for sc in sd["scenes"][:3]]
     frame = select_best_thumbnail_frame(W / "short" / "full.mp4", d["topic"], vertical=True)
+    subject = d.get("subject_en") or d["topic"]
+    art_prompt = (
+        f"Vertical 9:16 cinematic photorealistic close-up of {subject}, "
+        "one clear recognizable subject, dramatic side lighting, vivid contrast, "
+        "deep dark background, keep the upper third uncluttered for a short title, "
+        "no text, no letters, no logos, no watermark."
+    )
     return make_thumb(sd.get("thumb_text") or d.get("thumb_text") or d["title"], out="thumb_short.jpg",
-                      accent=d.get("thumb_accent"), photo_query=queries, vertical=True,
-                      subject=d["topic"], background_image=frame)
+                      art_prompt=art_prompt, accent=d.get("thumb_accent"), photo_query=queries,
+                      vertical=True, subject=d["topic"], background_image=frame)
 
 
 def short_video(sd):
