@@ -2,46 +2,19 @@ name: audio-check
 on:
   push:
     branches: [audio-check]
-    paths: ['.github/workflows/audio-check.yml']
 permissions:
   contents: write
-  actions: read
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: analyze last review copies
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p audio
-          R=audio/report.txt
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=review-copy&per_page=20" \
-            --jq '[.artifacts[] | select(.expired|not)] | sort_by(.created_at) | reverse | .[:3] | .[].workflow_run.id')
-          echo "runs: $runs" | tee $R
-          for id in $runs; do
-            echo "=== run $id $(gh run view $id --json createdAt,headSha --jq '.createdAt+" "+.headSha[:7]')" | tee -a $R
-            gh run view $id --log | grep -E 'voice:|voice failed|aligned |https://youtu|uploaded' | cut -f3- | tee -a $R || true
-            gh run download $id -n review-copy -D dl/$id || continue
-            for f in dl/$id/final_*.mp4; do
-              n=$(basename $f .mp4)
-              echo "--- $n duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $f)" | tee -a $R
-              ffmpeg -hide_banner -i $f -vn -af silencedetect=noise=-35dB:d=0.5 -f null - 2>&1 \
-                | grep -oE 'silence_(start|end).*' | tee -a $R || true
-              ffmpeg -v error -y -i $f -vn -ac 1 -b:a 48k audio/${id}_$n.mp3
-              ffprobe -v error -show_entries stream=codec_type,duration,nb_frames,sample_rate -of compact $f | tee -a $R
-              ffprobe -v error -select_streams a -show_entries packet=pts_time,duration_time -of csv=p=0 $f \
-                | awk -F, '{if($2>0.03){n++; s+=$2-0.0232; if(n<=40) printf "long packet at %.2f len %.3f\n",$1,$2} if(NR>1 && ($1-p>0.03)){m++; if(m<=40) printf "jump %.2f -> %.2f\n",p,$1} p=$1; c++} END{printf "packets %d long %d extra %.2f jumps %d\n",c,n,s,m}' | tee -a $R
-              ffmpeg -v error -i $f -vn -f s16le -ac 1 -ar 8000 - | wc -c | awk '{printf "decoded %.2fs\n",$1/16000}' | tee -a $R
-              ffmpeg -version | head -1 | tee -a $R
-            done
-          done
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+      - run: python3 fix_test.py 2>&1 | tail -30 > audio/fix_report.txt
       - run: |
           git config user.name bot
           git config user.email bot@example.com
-          git add -f audio
-          git commit -qm "audio check report"
+          git add -f audio/fix_report.txt
+          git commit -qm "fix test report"
           git push -q origin HEAD:audio-check
