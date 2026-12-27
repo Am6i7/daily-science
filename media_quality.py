@@ -40,6 +40,8 @@ def _repeated_sentence_errors(groups: list[tuple[str, list[dict[str, Any]]]]) ->
     for label, scenes in groups:
         seen: dict[str, int] = {}
         for scene_index, scene in enumerate(scenes, 1):
+            if not isinstance(scene, dict):
+                continue
             for sentence in _sentences(scene.get("narration", "")):
                 normalized = _plain_text(sentence)
                 if _words(normalized) < 5:
