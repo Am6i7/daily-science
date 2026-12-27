@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from media_qc import ass_style_line, fit_frame_filter, validate_short_payload, validate_media_file, validate_long_file
+from media_qc import ass_style_line, fit_frame_filter, validate_short_payload, validate_media_file, validate_long_file, validate_long_file
 
 
 def scenes(words=70, count=4):
@@ -86,6 +86,28 @@ class ShortPayloadTests(unittest.TestCase):
         ss[0]["narration"] = "هذه جملة افتتاحية طويلة جداً تتكون من أكثر من ثماني كلمات"
         with self.assertRaisesRegex(ValueError, "no more than 8"):
             validate_short_payload({"scenes": ss})
+
+
+
+class LongFormMediaTests(unittest.TestCase):
+    def test_long_form_validator_requires_landscape_1280x720(self):
+        payload = {"format": {"duration": "125.0"},
+                   "streams": [{"codec_type": "video", "width": 1280, "height": 720},
+                               {"codec_type": "audio", "sample_rate": "44100"}]}
+        def runner(args, **kwargs):
+            if args[0] == "ffprobe":
+                return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        self.assertEqual(validate_long_file("long.mp4", runner=runner), 125.0)
+
+    def test_long_form_validator_rejects_portrait_output(self):
+        payload = {"format": {"duration": "125.0"},
+                   "streams": [{"codec_type": "video", "width": 1080, "height": 1920},
+                               {"codec_type": "audio", "sample_rate": "44100"}]}
+        def runner(args, **kwargs):
+            return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+        with self.assertRaisesRegex(ValueError, "must be 1280x720"):
+            validate_long_file("wrong-long.mp4", runner=runner)
 
 
 class RenderedMediaTests(unittest.TestCase):
