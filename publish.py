@@ -1,5 +1,5 @@
 """ينشر فيديو التجربة نفسه (ملفات preview) دون صنعه من جديد."""
-import os, json
+import os, json, pathlib
 from datetime import timedelta
 from production_schedule import youtube_status, publication_time
 from google.oauth2.credentials import Credentials
@@ -65,3 +65,10 @@ if os.path.exists("preview/final_short.mp4"):
                       + "\n\n#Shorts\n\nمقاطع الفيديو: Pixabay",
                       d.get("tags", [])[:10] + ["Shorts"], status=short_status)
     print("short uploaded:", short_id, "| planned go-live:", short_status.get("publishAt", "not scheduled by privacy setting"))
+    short_cover = pathlib.Path("preview/thumb_short.jpg")
+    if short_cover.is_file():
+        try:
+            yt.thumbnails().set(videoId=short_id, media_body=MediaFileUpload(str(short_cover))).execute()
+            print("Short thumbnail OK")
+        except Exception as e:
+            print("Short thumbnail upload failed:", e)
