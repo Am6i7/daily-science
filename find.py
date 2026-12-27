@@ -1,7 +1,7 @@
 import io, json, os, time, requests
 from PIL import Image, ImageDraw
 H = {"User-Agent": "DailyScienceThumbnailRenderer/1.0 (https://github.com/Am6i7/daily-science)"}
-Q = {"sprite": "sprite thunderstorm ESO", "sprite2": "red sprites atmosphere", "veins": "wrist veins", "veins2": "forearm veins", "salt": "salt crystals sea", "salt2": "salt pan ocean coast", "sun": "SDO HMI continuum sun"}
+Q = {"sprite": "red sprite lightning", "veins": "veins wrist", "veins2": "veins hand arm", "salt": "sea salt ocean", "proto": "blue veins skin", "sun": "salt harvest sea"}
 os.makedirs("cand", exist_ok=True)
 meta = {}
 
@@ -18,9 +18,13 @@ def fetch(u):
 
 for key, q in Q.items():
     time.sleep(5)
-    r = get("https://commons.wikimedia.org/w/api.php", params={
-        "action": "query", "format": "json", "generator": "search", "gsrsearch": q + " filetype:bitmap",
-        "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|size|extmetadata", "iiurlwidth": 960}).json()
+    for attempt in range(8):
+        r = get("https://commons.wikimedia.org/w/api.php", params={
+            "action": "query", "format": "json", "generator": "search", "gsrsearch": q + " filetype:bitmap",
+            "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|size|extmetadata", "iiurlwidth": 960}).json()
+        if "error" not in r:
+            break
+        time.sleep(30)
     print(key, "hits", len(r.get("query", {}).get("pages", {})), str(r.get("error", ""))[:100])
     pages = sorted(r.get("query", {}).get("pages", {}).values(), key=lambda p: p["index"])
     tiles = []
