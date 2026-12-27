@@ -273,7 +273,7 @@ def audit_media(path: str | Path, kind: str) -> dict[str, Any]:
     }
 
 
-def audit_thumbnail(path: str | Path) -> dict[str, Any]:
+def audit_thumbnail(path: str | Path, vertical: bool = False) -> dict[str, Any]:
     """Basic image dimensions/format/size gate; it does not judge visual appeal."""
     file_path = Path(path)
     errors: list[str] = []
@@ -292,7 +292,10 @@ def audit_thumbnail(path: str | Path) -> dict[str, Any]:
                 errors.append("صيغة الصورة يجب أن تكون JPEG أو PNG")
             if width < 640 or height < 360:
                 errors.append(f"دقة الصورة منخفضة: {width}×{height}")
-            if width / max(height, 1) < 1.5:
+            ratio = width / max(height, 1)
+            if vertical and not 0.50 <= ratio <= 0.70:
+                warnings.append("نسبة صورة الشورت ليست قريبة من 9:16")
+            elif not vertical and not 1.65 <= ratio <= 1.82:
                 warnings.append("نسبة الصورة ليست قريبة من 16:9؛ تحقق من عرضها على يوتيوب")
             if file_path.stat().st_size > 2_000_000:
                 errors.append("حجم الصورة يتجاوز 2 MB")
