@@ -129,14 +129,14 @@ def _usage_prompt_tokens(response: Any) -> int | None:
 def classify_provider_error(error: BaseException) -> str:
     """Classify Google API errors without retrying permanent request/auth errors."""
     message = str(error).lower()
-    if any(term in message for term in ("401", "unauthorized", "api key not valid", "invalid api key")):
-        return "authentication"
-    if any(term in message for term in ("403", "permission_denied", "permission denied", "forbidden")):
-        return "permission"
-    if any(term in message for term in ("404", "not_found", "not found", "model not found")):
-        return "not_found"
     if any(term in message for term in ("429", "resource_exhausted", "quota exceeded", "rate limit")):
         return "rate_limit"
+    if any(term in message for term in ("401", "unauthorized", "api key not valid", "invalid api key")):
+        return "authentication"
+    if any(term in message for term in ("404", "not_found", "not found", "model not found")):
+        return "not_found"
+    if any(term in message for term in ("403", "permission_denied", "permission denied", "forbidden")):
+        return "permission"
     if any(term in message for term in (
         "500", "502", "503", "504", "unavailable", "deadline_exceeded",
         "timed out", "timeout", "connection reset", "connectionerror", "name resolution", "remote end closed", "temporarily unavailable",
@@ -288,7 +288,7 @@ class GeminiRouter:
         actual_tokens: int | None = None,
         error_kind: str | None = None,
     ) -> None:
-        with self._connect() as conn:
+        with self._database() as conn:
             conn.execute(
                 """
                 UPDATE api_calls
@@ -327,7 +327,6 @@ class GeminiRouter:
                         failures.append(str(exc))
                         break
 
-                started = time.monotonic()
                 try:
                     response = self.client.models.generate_content(
                         model=model, contents=contents, config=config
@@ -373,7 +372,7 @@ class GeminiRouter:
         """Return today's Pacific-time request and input-token accounting by model."""
         today = self._aware(self.clock()).astimezone(PACIFIC).date().isoformat()
         rows = []
-        with self._connect() as conn:
+        with self._database() as conn:
             for model in self.models:
                 row = conn.execute(
                     """
