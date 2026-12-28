@@ -12,7 +12,7 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from googleapiclient.errors import HttpError
 
-VOICE = "ar-YE-SalehNeural"  # صوت يمني احتياطي (Microsoft Edge TTS)
+VOICE = os.environ.get("EDGEVOICE") or "ar-SA-HamedNeural"  # فصحى بلكنة سعودية عند تعذر Gemini TTS
 GVOICE = os.environ.get("GEMINIVOICE") or "Charon"
 TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
 W = pathlib.Path("work")
@@ -198,7 +198,7 @@ REVIEW = """أنت مدقق علمي ومحرر صارم. راجع سيناري�
 3. اجعل أول جملة منطوقة في الـShort سؤالًا مثيرًا أو حقيقة غير متوقعة من 4 إلى 6 كلمات فقط، بلا تحية أو مقدمة. أبقِ سرد الـShort من 55 إلى 70 كلمة ليناسب 25–35 ثانية، واختم بسؤال ذكي واضح يدعو للتعليق.
 4. احذف الحشو والتكرار، مع الحفاظ على عدد المشاهد وطول السرد تقريبًا.
 5. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول.
-6. تأكد أن title_en و title_es و title_fr (في الفيديو والـShort) تطابق معنى title العربي تمامًا، وصححها إن اختلفت أو إن غيّرت العنوان العربي.
+6. تأكد أن title_en و title_es و title_pt (في الفيديو والـShort) تطابق معنى title العربي تمامًا، وصححها إن اختلفت أو إن غيّرت العنوان العربي.
 أخرج JSON فقط بالشكل نفسه.
 
 """
@@ -1358,7 +1358,7 @@ def localized(t_ar, d_ar, t_en, d_en):
 
 
 def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
-    """يضيف الإسبانية والفرنسية إلى الترجمات، ويتجاوز اللغة الناقصة."""
+    """يضيف الإسبانية والبرتغالية إلى الترجمات، ويتجاوز اللغة الناقصة."""
     for code, tail in tails.items():
         t, ds = src.get("title_" + code), src.get("description_" + code)
         if t and ds:
@@ -1613,7 +1613,7 @@ else:
     sources = "\n".join(d.get("sources", []))
     long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
                          {"es": "\n\nFuentes: " + sources + "\n\nVídeos: " + CREDITS,
-                          "fr": "\n\nSources : " + sources + "\n\nClips vidéo : " + CREDITS})
+                          "pt": "\n\nFontes: " + sources + "\n\nClipes de vídeo: " + CREDITS})
     long_status = publish_status()
     resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
                   loc=long_loc, status=long_status)
@@ -1646,7 +1646,7 @@ if sd and sd.get("scenes"):
         link = ": https://youtu.be/" + resp["id"] + "\n\n#Shorts\n\n"
         s_loc = add_langs(s_loc, s_title, s_desc, sd,
                           {"es": "\n\nVideo completo" + link + "Videos: " + CREDITS,
-                           "fr": "\n\nVidéo complète" + link + "Vidéos : " + CREDITS}, " #Shorts")
+                           "pt": "\n\nVídeo completo" + link + "Vídeos: " + CREDITS}, " #Shorts")
         short_status = publish_status(not_before=long_go_live + timedelta(hours=3), slot="short")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc, status=short_status)
         print("short uploaded:", sr["id"], "| planned go-live:", short_status.get("publishAt", "not scheduled by privacy setting"))
