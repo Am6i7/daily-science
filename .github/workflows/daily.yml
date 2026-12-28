@@ -2,7 +2,14 @@ name: daily-video
 on:
   schedule:
     - cron: '17 8 * * *'  # يُصنع 11:17 صباحًا (خارج ازدحام النماذج غالبًا) ويُنشر 5:53 مساءً بتوقيت اليمن
+    - cron: '47 10 * * *'  # محاولة احتياطية إن فشلت الأولى
+    - cron: '47 12 * * *'  # محاولة احتياطية أخيرة قبل موعد النشر
   workflow_dispatch:
+    inputs:
+      publish_now:
+        description: 'انشر الفيديو الطويل فورًا (لتعويض يوم فائت)'
+        type: boolean
+        default: false
 concurrency:
   group: daily-video
   cancel-in-progress: false
@@ -11,20 +18,36 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # أحدث نسخة، لنرى ما رفعته محاولة سابقة
+          fetch-depth: 50
+      - name: Skip if today's video is already uploaded
+        id: gate
+        run: |
+          done_today=$(git log --since="$(date -u +%F)T00:00:00Z" --author=bot --format=%h -- topics.json)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -n "$done_today" ]; then
+            echo "Today's video is already uploaded."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.skip != 'true'
         with:
           python-version: "3.11"
-      - run: |
+      - if: steps.gate.outputs.skip != 'true'
+        run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
           pip install -r requirements.txt
       - name: Check Python syntax
+        if: steps.gate.outputs.skip != 'true'
         run: python -m py_compile main.py media_quality.py production_schedule.py
       - run: python main.py
+        if: steps.gate.outputs.skip != 'true'
         env:
+          PUBLISH_NOW: ${{ inputs.publish_now }}
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
           YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
           YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
@@ -38,7 +61,7 @@ jobs:
           GEMINIVOICE: ${{ vars.GEMINIVOICE }}
           VOICEENGINE: ${{ vars.VOICEENGINE }}
       - name: Add automated quality report to run summary
-        if: always()
+        if: always() && steps.gate.outputs.skip != 'true'
         run: |
           if [ -f quality_report.json ]; then
             cat quality_report.json >> "$GITHUB_STEP_SUMMARY"
@@ -55,7 +78,7 @@ jobs:
             quality_report.json
           retention-days: 7
           if-no-files-found: ignore
-      - if: always()  # يحفظ الموضوع حتى لو فشلت خطوة بعد الرفع
+      - if: always() && steps.gate.outputs.skip != 'true'  # يحفظ الموضوع حتى لو فشلت خطوة بعد الرفع
         run: |
           git config user.name bot
           git config user.email bot@example.com

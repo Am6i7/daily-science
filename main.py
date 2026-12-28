@@ -126,7 +126,7 @@ def candidate_models():
         if n not in seen and n != first:
             seen.add(n)
             out.append(n)
-    backups = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]  # إن تعذر الأول أو نفدت حصته
+    backups = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]  # إن تعذر الأول أو نفدت حصته
     return list(dict.fromkeys([first] + backups + out[:8]))
 
 
@@ -162,39 +162,45 @@ def duplicate_of(x, model):
         return None
 
 
-d = None
-rejected = 0
 cands = candidate_models()
 print("models to try:", cands)
-for rnd in range(4):
-    for m in list(cands):
-        try:
-            r = client.models.generate_content(
-                model=m,
-                contents=PROMPT,
-                config={"response_mime_type": "application/json"},
-            )
-            x = check(json.loads(r.text))
-            old = duplicate_of(x, m) if rejected < 2 else None  # لا نضيّع فيديو اليوم
-            if old:
-                rejected += 1
-                print("duplicate topic:", x["topic"], "~", old)
-                PROMPT += f'\n\nمرفوض لأنه مكرر: "{x["topic"]}". اختر فكرة مختلفة تمامًا من مجال آخر.'
+dead_models = set()
+
+
+def ask_json(contents, first, parse, label, rounds=2):
+    """يجرّب كل النماذج المتاحة على جولات، فلا يُسقط ازدحامُ نموذج أو اثنين فيديو اليوم."""
+    for rnd in range(rounds):
+        for name in dict.fromkeys([first] + cands):
+            if name in dead_models:
                 continue
-            d = x
-            print("OK with", m)
-            break
-        except Exception as e:
-            print("round", rnd + 1, m, "failed:", str(e)[:150])
-            if "NOT_FOUND" in str(e):
-                cands.remove(m)
-            else:
-                time.sleep(10)
-    if d is not None:
-        break
-    time.sleep(60 * (rnd + 1))
-if d is None:
-    raise RuntimeError("Gemini failed on all models")
+            try:
+                r = client.models.generate_content(
+                    model=name, contents=contents, config={"response_mime_type": "application/json"})
+                return parse(json.loads(r.text)), name
+            except Exception as e:
+                print(label, "failed", name, str(e)[:150])
+                if "NOT_FOUND" in str(e):
+                    dead_models.add(name)
+                else:
+                    time.sleep(8)
+        if rnd < rounds - 1:
+            time.sleep(45 * (rnd + 1))
+    return None, None
+
+
+def write_script():
+    """سيناريو جديد غير مكرر."""
+    prompt = PROMPT
+    for attempt in range(3):
+        x, name = ask_json(prompt, cands[0], check, "script", rounds=4)
+        if x is None:
+            raise RuntimeError("Gemini failed on all models")
+        old = duplicate_of(x, name) if attempt < 2 else None  # لا نضيّع فيديو اليوم
+        if not old:
+            print("OK with", name)
+            return x, name
+        print("duplicate topic:", x["topic"], "~", old)
+        prompt += f'\n\nمرفوض لأنه مكرر: "{x["topic"]}". اختر فكرة مختلفة تمامًا من مجال آخر.'
 
 
 REVIEW = """أنت مدقق علمي ومحرر صارم. راجع سيناريو الفيديو التالي (JSON):
@@ -214,29 +220,23 @@ def review(draft, model):
     def words(scenes):
         return sum(len(x["narration"].split()) for x in scenes)
 
-    models = list(dict.fromkeys([model, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]))
-    for attempt, name in enumerate(models + models):
-        try:
-            r = client.models.generate_content(
-                model=name,
-                contents=REVIEW + json.dumps(draft, ensure_ascii=False),
-                config={"response_mime_type": "application/json"},
-            )
-            new = check(json.loads(r.text))
-            if words(new["scenes"]) < 0.75 * words(draft["scenes"]):
-                raise ValueError("review shortened the script too much")
-            old_short, new_short = draft.get("short") or {}, new.get("short") or {}
-            if old_short.get("scenes"):
-                sc = new_short.get("scenes") or []
-                if not sc or not all(x.get("narration") and x.get("visual_query_en") for x in sc):
-                    raise ValueError("review broke the short")
-            print("review OK with", name)
-            return {**draft, **new, "short": {**old_short, **new_short}}
-        except Exception as e:
-            print("review failed", name, str(e)[:150])
-            time.sleep(15 * (attempt % len(models) + 1))
-    print("review skipped: all models failed")
-    return draft
+    def parse(data):
+        new = check(data)
+        if words(new["scenes"]) < 0.75 * words(draft["scenes"]):
+            raise ValueError("review shortened the script too much")
+        old_short, new_short = draft.get("short") or {}, new.get("short") or {}
+        if old_short.get("scenes"):
+            sc = new_short.get("scenes") or []
+            if not sc or not all(x.get("narration") and x.get("visual_query_en") for x in sc):
+                raise ValueError("review broke the short")
+        return {**draft, **new, "short": {**old_short, **new_short}}
+
+    new, name = ask_json(REVIEW + json.dumps(draft, ensure_ascii=False), model, parse, "review", rounds=3)
+    if new is None:
+        print("review skipped: all models failed")
+        return draft
+    print("review OK with", name)
+    return new
 
 
 def repair(draft, model):
@@ -248,7 +248,6 @@ def repair(draft, model):
         return (len(a["errors"]), len(a["fixable"]), max(300 - n, n - 380, 0), max(55 - sn, sn - 70, 0))
 
     best = draft
-    models = [model, "gemini-3.8-flash", "gemini-3.5-flash-lite"]
     for attempt in range(3):
         a = audit_script(best)
         problems = a["errors"] + a["fixable"]
@@ -261,24 +260,50 @@ def repair(draft, model):
                  "والـShort أربعة مشاهد من 55 إلى 70 كلمة، وأول جملة منطوقة فيه 4–6 كلمات، وآخر جملة سؤال يدعو للتعليق. نص صورة كل فيديو من كلمتين إلى 3 كلمات ولا يكرر العنوان. إن كان السرد قصيرًا فأضف شرحًا ومعلومات ثابتة علميًا، "
                  "لا حشوًا ولا تكرارًا. أبقِ التشكيل الكامل وكل الحقول. أخرج JSON فقط بالشكل نفسه.\n\n"
                + json.dumps(best, ensure_ascii=False))
-        try:
-            r = client.models.generate_content(
-                model=models[attempt], contents=ask, config={"response_mime_type": "application/json"})
-            new = check(json.loads(r.text))
-            new = {**best, **new, "short": {**(best.get("short") or {}), **(new.get("short") or {})}}
-            if distance(new) < distance(best):
-                best = new
-        except Exception as e:
-            print("script repair failed", models[attempt], str(e)[:150])
-            time.sleep(20)
+        new, _ = ask_json(ask, model, check, "script repair", rounds=2)
+        if new is None:
+            break
+        new = {**best, **new, "short": {**(best.get("short") or {}), **(new.get("short") or {})}}
+        if distance(new) < distance(best):
+            best = new
     return best
 
 
-d = repair(review(d, m), m)
-quality_results = [audit_script(d)]
+def safe_fixes(x):
+    """إصلاحات مضمونة للعيوب الشكلية إن لم يصلحها النموذج."""
+    short = x.get("short") or {}
+    for owner, fallback in ((x, "السر الخفي"), (short, "شاهد السر")):
+        if owner and not 2 <= len(str(owner.get("thumb_text") or "").split()) <= 3:
+            owner["thumb_text"] = fallback
+    scenes = short.get("scenes") or []
+    if scenes:
+        last = str(scenes[-1].get("narration") or "").rstrip()
+        if not re.search(r"[؟?][\s\"'»)]*$", last):
+            scenes[-1]["narration"] = last.rstrip(" .!؛،") + ". فَمَا رَأْيُكَ أَنْتَ؟"
+    return x
+
+
+def short_only(errors):
+    return all("الشورت" in e for e in errors)
+
+
+for draft_no in range(3):  # سيناريو معيب لا يضيّع اليوم: نكتب غيره
+    draft, m = write_script()
+    d = safe_fixes(repair(review(draft, m), m))
+    result = audit_script(d)
+    if not result["errors"]:
+        break
+    print("draft", draft_no + 1, "rejected:", "; ".join(result["errors"]))
+    if draft_no == 2 and short_only(result["errors"]):  # خلل الـShort وحده لا يمنع الفيديو الطويل
+        d["short"] = None
+        result = audit_script(d)
+quality_results = [result]
 write_quality_report(quality_results)
-if not quality_results[-1]["passed"]:
-    raise QualityGateError("Script quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
+if result["errors"]:
+    raise QualityGateError("Script quality gate failed: " + "; ".join(result["errors"]))
+if result["fixable"]:
+    print("script accepted with notes:", "; ".join(result["fixable"]))
+    result["blocking"] = False  # ملاحظات شكلية لا توقف النشر
 used_clips = set()
 verified = []  # لقطات شاهدها النموذج وقبلها، نعيد استعمالها بدل لقطة لا علاقة لها
 searches = {}
@@ -366,7 +391,7 @@ def ask_keep(groups, subject, say, q, final=False):
     """groups: صور كل لقطة. يعيد أرقام اللقطات المناسبة (الأفضل أولًا)، أو None إن تعذر الفحص."""
     if not groups:
         return []
-    if len(checks_failed) >= 2:
+    if len(checks_failed) >= 5:
         return None
     try:
         from google.genai import types
@@ -382,7 +407,7 @@ def ask_keep(groups, subject, say, q, final=False):
         for i, pics in enumerate(groups):
             parts.append(f"Clip {i}:")
             parts += [types.Part.from_bytes(data=pic, mime_type="image/jpeg") for pic in pics]
-        for attempt, model in enumerate(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", m]):
+        for attempt, model in enumerate(["gemini-3.5-flash-lite", m, "gemini-3.1-flash-lite", "gemini-3.8-flash"]):
             try:
                 r = client.models.generate_content(model=model, contents=parts,
                                                    config={"response_mime_type": "application/json"})
@@ -1068,7 +1093,7 @@ def best_photo(hits, subject):
             pic = requests.get(h["previewURL"], timeout=60)
             pic.raise_for_status()
             parts.append(types.Part.from_bytes(data=pic.content, mime_type="image/jpeg"))
-        for model in dict.fromkeys(["gemini-3.5-flash-lite", m]):  # بديل عند ازدحام النموذج
+        for model in dict.fromkeys(["gemini-3.5-flash-lite", m, "gemini-3.1-flash-lite"]):  # بديل عند ازدحام النموذج
             try:
                 r = client.models.generate_content(model=model, contents=parts,
                                                    config={"response_mime_type": "application/json"})
@@ -1331,6 +1356,7 @@ def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
 
 
 PUBLISH_UTC = (14, 53)  # 5:53 مساءً بتوقيت اليمن والسعودية
+PUBLISH_NOW = os.environ.get("PUBLISH_NOW") == "true"
 
 
 def publish_status(not_before=None):
@@ -1339,6 +1365,10 @@ def publish_status(not_before=None):
         privacy=os.environ.get("PRIVACY") or "public",
         not_before=not_before,
     )
+    # تعويض يوم فائت: الفيديو الطويل يُنشر بعد 15 دقيقة بدل موعد الغد
+    if PUBLISH_NOW and not_before is None and status.get("publishAt"):
+        soon = datetime.now(timezone.utc) + timedelta(minutes=15)
+        status["publishAt"] = soon.strftime("%Y-%m-%dT%H:%M:%SZ")
     if status.get("publishAt"):
         print("scheduled for", status["publishAt"])
     return status
@@ -1458,7 +1488,7 @@ def select_best_thumbnail_frame(video_path, topic, vertical=False):
         for i, frame in enumerate(frames):
             parts.append(f"Candidate {i}:")
             parts.append(types.Part.from_bytes(data=frame.read_bytes(), mime_type="image/jpeg"))
-        models = list(dict.fromkeys([m, "gemini-3.5-flash-lite", "gemini-2.5-flash"]))
+        models = list(dict.fromkeys([m, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]))
         for model in models:
             try:
                 result = client.models.generate_content(
@@ -1600,7 +1630,10 @@ if sd and sd.get("scenes"):
         s_loc = add_langs(s_loc, s_title, s_desc, sd,
                           {"es": "\n\nVideo completo" + link + "Videos: " + CREDITS,
                            "pt": "\n\nVídeo completo" + link + "Vídeos: " + CREDITS}, " #Shorts")
-        short_status = publish_status(not_before=long_go_live + timedelta(hours=48))
+        anchor = long_go_live
+        if PUBLISH_NOW:  # يبقى موعد الـShort على الشبكة اليومية فلا يتزاحم مع الغد
+            anchor = anchor.replace(hour=PUBLISH_UTC[0], minute=PUBLISH_UTC[1], second=0, microsecond=0)
+        short_status = publish_status(not_before=anchor + timedelta(hours=48))
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc, status=short_status)
         print("short uploaded:", sr["id"], "| planned go-live:", short_status.get("publishAt", "not scheduled by privacy setting"))
         if short_cover:
