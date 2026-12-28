@@ -60,10 +60,10 @@ jobs:
               if os.environ.get("EVENT_NAME") == "schedule":
                   if long_id and short_id:
                       print(f"Both today's videos are confirmed: long={long_id}, short={short_id}")
-                      output.write("skip=true\\n")
+                      output.write("skip=true\n")
                   elif long_id:
                       print(f"Long video {long_id} exists but today's Short is missing; retrying Short only.")
-                      output.write(f"short_for={long_id}\\n")
+                      output.write(f"short_for={long_id}\n")
                   else:
                       print("No confirmed long video for today; run the full daily pipeline.")
           PY
