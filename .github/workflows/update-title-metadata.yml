@@ -1,0 +1,26 @@
+name: update-existing-video-titles
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.title-updates-request']
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install YouTube API client
+        run: pip install google-api-python-client google-auth
+      - name: Compile title updater
+        run: python -m py_compile update_title_metadata.py
+      - name: Update and verify the five Shorts
+        run: python update_title_metadata.py
+        env:
+          YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH_EDIT: ${{ secrets.YTREFRESH_EDIT }}
