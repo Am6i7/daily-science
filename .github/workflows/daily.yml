@@ -72,6 +72,7 @@ jobs:
           PRIVACY: ${{ vars.PRIVACY }}
           GEMINIVOICE: ${{ vars.GEMINIVOICE }}
           VOICEENGINE: ${{ vars.VOICEENGINE }}
+          EDGEVOICE: ${{ vars.EDGEVOICE }}
       - name: Add automated quality report to run summary
         if: always() && steps.gate.outputs.skip != 'true'
         run: |
