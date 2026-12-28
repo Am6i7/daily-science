@@ -1,6 +1,8 @@
+import atexit
 import shutil
 from media_quality import audit_script, audit_media, audit_thumbnail, write_quality_report, QualityGateError
 from production_schedule import youtube_status, publication_time
+from gemini_router import GeminiRouter
 from datetime import datetime, timedelta, timezone
 import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib, math, array
 from google import genai
@@ -110,27 +112,12 @@ def dur(p):
 
 
 client = genai.Client(api_key=os.environ["GEMINIAPIKEY"])
-
+router = GeminiRouter(client, preferred_model=os.environ.get("GEMINIMODEL"))
+atexit.register(router.write_report)
 
 def candidate_models():
-    first = os.environ.get("GEMINIMODEL") or "gemini-helium"
-    names = [first]
-    bad = ("image", "tts", "embedding", "live", "audio", "vision", "robotics", "computer", "imagen", "veo", "aqa", "thinking-exp")
-    try:
-        for mo in client.models.list():
-            n = mo.name.replace("models/", "")
-            acts = getattr(mo, "supported_actions", None) or []
-            if "generateContent" in acts and n.startswith("gemini") and not any(b in n for b in bad):
-                names.append(n)
-    except Exception as e:
-        print("list models failed:", e)
-    seen, out = set(), []
-    for n in sorted(names[1:], key=lambda x: (("flash" not in x), ("lite" not in x), x)):
-        if n not in seen and n != first:
-            seen.add(n)
-            out.append(n)
-    backups = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]  # إن تعذر الأول أو نفدت حصته
-    return list(dict.fromkeys([first] + backups + out[:8]))
+    """Only return the four reviewed models from gemini_router.py."""
+    return list(router.models)
 
 
 def check(x):
@@ -145,49 +132,48 @@ def check(x):
             raise ValueError("incomplete scene")
     return x
 
-
 def duplicate_of(x, model):
-    """يعيد الموضوع السابق إن كانت فكرة الفيديو مكررة ولو بصياغة مختلفة، وإلا None."""
+    """يعيد الموضوع السابق إن كانت الفكرة العلمية نفسها مكررة، وإلا None."""
     if not hist:
         return None
     if x["topic"].strip() in hist:
         return x["topic"].strip()
-    q = ("هل الفكرة العلمية الأساسية للموضوع الجديد هي نفسها فكرة أحد المواضيع السابقة ولو اختلفت الصياغة؟ "
-         "اشتراك المجال وحده (مثل: الفضاء) ليس تكرارًا. "
-         'أخرج JSON فقط: {"duplicate": "نص الموضوع السابق المطابق، أو فارغ"}\n'
-         f'الموضوع الجديد: {x["topic"]} — {x["title"]}\nالمواضيع السابقة: ' + " | ".join(hist[-80:]))
+    q = (
+        "هل الفكرة العلمية الأساسية للموضوع الجديد هي نفسها فكرة أحد المواضيع السابقة ولو اختلفت الصياغة؟ "
+        "اشتراك المجال وحده (مثل: الفضاء) ليس تكرارًا. "
+        'أخرج JSON فقط: {"duplicate": "نص الموضوع السابق المطابق، أو فارغ"}\n'
+        f'الموضوع الجديد: {x["topic"]} — {x["title"]}\nالمواضيع السابقة: '
+        + " | ".join(hist[-80:])
+    )
     try:
-        r = client.models.generate_content(
-            model=model, contents=q, config={"response_mime_type": "application/json"})
-        return str(json.loads(r.text).get("duplicate") or "").strip() or None
-    except Exception as e:
-        print("duplicate check skipped:", str(e)[:150])
+        response, used_model = router.generate_content(
+            q, preferred_model=model, config={"response_mime_type": "application/json"}
+        )
+        print("duplicate check used", used_model)
+        return str(json.loads(response.text).get("duplicate") or "").strip() or None
+    except Exception as exc:
+        print("duplicate check skipped:", str(exc)[:150])
         return None
 
 
 cands = candidate_models()
 print("models to try:", cands)
-dead_models = set()
 
 
 def ask_json(contents, first, parse, label, rounds=2):
-    """يجرّب كل النماذج المتاحة على جولات، فلا يُسقط ازدحامُ نموذج أو اثنين فيديو اليوم."""
+    """Delegate every text/JSON request to the bounded approved-model router."""
     for rnd in range(rounds):
-        for name in dict.fromkeys([first] + cands):
-            if name in dead_models:
-                continue
-            try:
-                r = client.models.generate_content(
-                    model=name, contents=contents, config={"response_mime_type": "application/json"})
-                return parse(json.loads(r.text)), name
-            except Exception as e:
-                print(label, "failed", name, str(e)[:150])
-                if "NOT_FOUND" in str(e):
-                    dead_models.add(name)
-                else:
-                    time.sleep(8)
-        if rnd < rounds - 1:
-            time.sleep(45 * (rnd + 1))
+        try:
+            response, used_model = router.generate_content(
+                contents,
+                preferred_model=first,
+                config={"response_mime_type": "application/json"},
+            )
+            return parse(json.loads(response.text)), used_model
+        except Exception as exc:
+            print(label, "router cycle", rnd + 1, "failed:", str(exc)[:250])
+            if rnd < rounds - 1:
+                time.sleep(45 * (rnd + 1))
     return None, None
 
 
@@ -212,7 +198,7 @@ REVIEW = """أنت مدقق علمي ومحرر صارم. راجع سيناري�
 3. اجعل أول جملة منطوقة في الـShort سؤالًا مثيرًا أو حقيقة غير متوقعة من 4 إلى 6 كلمات فقط، بلا تحية أو مقدمة. أبقِ سرد الـShort من 55 إلى 70 كلمة ليناسب 25–35 ثانية، واختم بسؤال ذكي واضح يدعو للتعليق.
 4. احذف الحشو والتكرار، مع الحفاظ على عدد المشاهد وطول السرد تقريبًا.
 5. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول.
-6. تأكد أن title_en و title_es و title_pt (في الفيديو والـShort) تطابق معنى title العربي تمامًا، وصححها إن اختلفت أو إن غيّرت العنوان العربي.
+6. تأكد أن title_en و title_es و title_fr (في الفيديو والـShort) تطابق معنى title العربي تمامًا، وصححها إن اختلفت أو إن غيّرت العنوان العربي.
 أخرج JSON فقط بالشكل نفسه.
 
 """
@@ -412,40 +398,40 @@ def find_videos(query, kind):
         searches[(query, kind)] = found
     return searches[(query, kind)]
 
-
 def ask_keep(groups, subject, say, q, final=False):
-    """groups: صور كل لقطة. يعيد أرقام اللقطات المناسبة (الأفضل أولًا)، أو None إن تعذر الفحص."""
+    """Gemini vision ranks stock clips through the same bounded router as JSON calls."""
     if not groups:
         return []
     if len(checks_failed) >= 5:
         return None
     try:
         from google.genai import types
-        what = ("Each clip is shown as several frames taken from the exact seconds and crop the viewer will see. "
-                "Keep a clip only if the right thing is clearly visible in every frame, not cut off by the crop."
-                if final else "Each clip is shown as one preview frame.")
-        parts = [f"You pick stock footage for a science video. Main subject of the whole video: {subject}. "
-                 f"The narrator says in this scene (Arabic): {say}\nIntended shot: {q}\n{what}\n"
-                 "A clip fits only if a viewer would agree: it clearly shows the main subject, or it shows exactly "
-                 "the thing this sentence talks about. Never keep a different animal or a different object in "
-                 "place of the main subject. Reject blurry or very dark clips, text, logos and green screen. "
-                 'Reply with JSON only: {"keep": [clip numbers, best first]} (empty list if none fits).']
+        what = (
+            "Each clip is shown as several frames taken from the exact seconds and crop the viewer will see. "
+            "Keep a clip only if the right thing is clearly visible in every frame, not cut off by the crop."
+            if final else "Each clip is shown as one preview frame."
+        )
+        parts = [
+            f"You pick stock footage for a science video. Main subject of the whole video: {subject}. "
+            f"The narrator says in this scene (Arabic): {say}\nIntended shot: {q}\n{what}\n"
+            "A clip fits only if a viewer would agree: it clearly shows the main subject, or it shows exactly "
+            "the thing this sentence talks about. Never keep a different animal or a different object in "
+            "place of the main subject. Reject blurry or very dark clips, text, logos and green screen. "
+            'Reply with JSON only: {"keep": [clip numbers, best first]} (empty list if none fits).'
+        ]
         for i, pics in enumerate(groups):
             parts.append(f"Clip {i}:")
-            parts += [types.Part.from_bytes(data=pic, mime_type="image/jpeg") for pic in pics]
-        for attempt, model in enumerate(["gemini-3.5-flash-lite", m, "gemini-3.1-flash-lite", "gemini-3.8-flash"]):
-            try:
-                r = client.models.generate_content(model=model, contents=parts,
-                                                   config={"response_mime_type": "application/json"})
-                keep = [int(k) for k in json.loads(r.text)["keep"]]
-                return [i for i in dict.fromkeys(keep) if 0 <= i < len(groups)]
-            except Exception as e:
-                print("clip check failed", model, str(e)[:100])
-                time.sleep(10 * (attempt + 1))
-    except Exception as e:
-        print("clip check skipped:", str(e)[:120])
-    checks_failed.append(1)
-    return None
+            parts.extend(types.Part.from_bytes(data=pic, mime_type="image/jpeg") for pic in pics)
+        response, used_model = router.generate_content(
+            parts, preferred_model=m, config={"response_mime_type": "application/json"}
+        )
+        keep = [int(k) for k in json.loads(response.text)["keep"]]
+        print("clip check used", used_model)
+        return [i for i in dict.fromkeys(keep) if 0 <= i < len(groups)]
+    except Exception as exc:
+        print("clip check skipped:", str(exc)[:180])
+        checks_failed.append(1)
+        return None
 
 
 def preview(h):
@@ -1106,31 +1092,32 @@ def ai_art(prompt, vertical=False):
             print("art failed", n, str(e)[:150])
     return None
 
-
 def best_photo(hits, subject):
-    """يعرض الصور المرشحة على Gemini ليختار أنسبها للموضوع. عند أي خلل نأخذ الأولى."""
+    """Let the approved vision router rank candidate thumbnail photos."""
+    if not hits:
+        return None
     try:
         from google.genai import types
         hits = hits[:6]
-        parts = ["Topic of a science video (Arabic): " + subject
-                 + ". Which photo works best as its thumbnail background? It must clearly show the main "
-                   "thing the topic names, large and close up, on a simple uncluttered background that stays "
-                 "readable on a small phone screen, without text, green screen or unrelated objects. "
-                   'Reply with JSON only: {"best": number, starting at 0}']
-        for h in hits:
-            pic = requests.get(h["previewURL"], timeout=60)
+        parts = [
+            "Topic of a science video (Arabic): " + subject
+            + ". Which photo works best as its thumbnail background? It must clearly show the main "
+            "thing the topic names, large and close up, on a simple uncluttered background that stays "
+            "readable on a small phone screen, without text, green screen or unrelated objects. "
+            'Reply with JSON only: {"best": number, starting at 0}'
+        ]
+        for hit in hits:
+            pic = requests.get(hit["previewURL"], timeout=60)
             pic.raise_for_status()
             parts.append(types.Part.from_bytes(data=pic.content, mime_type="image/jpeg"))
-        for model in dict.fromkeys(["gemini-3.5-flash-lite", m, "gemini-3.1-flash-lite"]):  # بديل عند ازدحام النموذج
-            try:
-                r = client.models.generate_content(model=model, contents=parts,
-                                                   config={"response_mime_type": "application/json"})
-                return hits[int(json.loads(r.text)["best"])]
-            except Exception as e:
-                print("photo pick failed", model, str(e)[:100])
-        return hits[0]
-    except Exception as e:
-        print("photo pick skipped:", str(e)[:120])
+        response, used_model = router.generate_content(
+            parts, preferred_model=m, config={"response_mime_type": "application/json"}
+        )
+        index = int(json.loads(response.text)["best"])
+        print("photo pick used", used_model)
+        return hits[index] if 0 <= index < len(hits) else hits[0]
+    except Exception as exc:
+        print("photo pick skipped:", str(exc)[:150])
         return hits[0]
 
 
@@ -1371,7 +1358,7 @@ def localized(t_ar, d_ar, t_en, d_en):
 
 
 def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
-    """يضيف الإسبانية والبرتغالية إلى الترجمات، ويتجاوز اللغة الناقصة."""
+    """يضيف الإسبانية والفرنسية إلى الترجمات، ويتجاوز اللغة الناقصة."""
     for code, tail in tails.items():
         t, ds = src.get("title_" + code), src.get("description_" + code)
         if t and ds:
@@ -1383,15 +1370,15 @@ def add_langs(loc, t_ar, d_ar, src, tails, suffix=""):
     return loc
 
 
-PUBLISH_UTC = (14, 53)  # 5:53 مساءً بتوقيت اليمن والسعودية
 PUBLISH_NOW = os.environ.get("PUBLISH_NOW") == "true"
 
 
-def publish_status(not_before=None):
-    """Schedule public uploads for the next daily 17:53 Yemen-time slot."""
+def publish_status(not_before=None, slot="long"):
+    """Schedule long videos or Shorts in their separate daily Yemen-time slots."""
     status = youtube_status(
         privacy=os.environ.get("PRIVACY") or "public",
         not_before=not_before,
+        slot=slot,
     )
     # تعويض يوم فائت: الفيديو الطويل يُنشر بعد 15 دقيقة بدل موعد الغد
     if PUBLISH_NOW and not_before is None and status.get("publishAt"):
@@ -1471,9 +1458,8 @@ def queue_thumb(vid, path):
     pending.write_text("".join(v + "\n" for v in [vid] + [i for i in ids if i != vid]))
     print("thumbnail queued for", vid)
 
-
 def select_best_thumbnail_frame(video_path, topic, vertical=False):
-    """Extract candidate frames and ask a vision model to choose the clearest, most relevant one."""
+    """Select a relevant frame using the approved multimodal router."""
     video_path = pathlib.Path(video_path)
     if not video_path.is_file():
         print("thumbnail frame selection skipped: source video missing")
@@ -1482,8 +1468,8 @@ def select_best_thumbnail_frame(video_path, topic, vertical=False):
         total = dur(video_path)
         if total < 1:
             return None
-    except Exception as e:
-        print("thumbnail frame duration unavailable:", str(e)[:120])
+    except Exception as exc:
+        print("thumbnail frame duration unavailable:", str(exc)[:120])
         return None
 
     folder = W / "thumbnail_candidates" / ("short" if vertical else "long")
@@ -1494,14 +1480,16 @@ def select_best_thumbnail_frame(video_path, topic, vertical=False):
     for i in range(candidate_count):
         at = total * (i + 0.5) / candidate_count
         frame = folder / f"candidate_{i:02d}.jpg"
-        frame.unlink(missing_ok=True)  # never rank a stale frame from an earlier video
+        frame.unlink(missing_ok=True)
         try:
-            sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", str(video_path),
-                "-frames:v", "1", "-vf", f"scale={width}:-2:flags=lanczos", str(frame)])
+            sh([
+                "ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", str(video_path),
+                "-frames:v", "1", "-vf", f"scale={width}:-2:flags=lanczos", str(frame)
+            ])
             if frame.is_file() and frame.stat().st_size > 5000:
                 frames.append(frame)
-        except Exception as e:
-            print("thumbnail candidate failed:", i, str(e)[:100])
+        except Exception as exc:
+            print("thumbnail candidate failed:", i, str(exc)[:100])
     if not frames:
         return None
 
@@ -1513,27 +1501,20 @@ def select_best_thumbnail_frame(video_path, topic, vertical=False):
             "Prefer one large, recognizable subject, a strong single focal point, clear lighting and visual contrast. "
             "Reject blurry, dark, transitional, obstructed or confusing frames. "
             "Do not choose a frame merely because it is colorful. "
-            "Return JSON only: {\"best\": integer index starting at 0}.",
+            'Return JSON only: {"best": integer index starting at 0}.'
         ]
         for i, frame in enumerate(frames):
             parts.append(f"Candidate {i}:")
             parts.append(types.Part.from_bytes(data=frame.read_bytes(), mime_type="image/jpeg"))
-        models = list(dict.fromkeys([m, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]))
-        for model in models:
-            try:
-                result = client.models.generate_content(
-                    model=model,
-                    contents=parts,
-                    config={"response_mime_type": "application/json"},
-                )
-                chosen = int(json.loads(result.text).get("best", -1))
-                if 0 <= chosen < len(frames):
-                    print("thumbnail frame selected:", chosen, "of", len(frames))
-                    return frames[chosen]
-            except Exception as e:
-                print("thumbnail frame ranking failed", model, str(e)[:120])
-    except Exception as e:
-        print("thumbnail frame ranking unavailable:", str(e)[:150])
+        response, used_model = router.generate_content(
+            parts, preferred_model=m, config={"response_mime_type": "application/json"}
+        )
+        chosen = int(json.loads(response.text).get("best", -1))
+        if 0 <= chosen < len(frames):
+            print("thumbnail frame selected:", chosen, "of", len(frames), "using", used_model)
+            return frames[chosen]
+    except Exception as exc:
+        print("thumbnail frame ranking unavailable:", str(exc)[:180])
     return None
 
 
@@ -1631,8 +1612,8 @@ if SHORT_FOR:
 else:
     sources = "\n".join(d.get("sources", []))
     long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
-                         {"es": "\n\n" + sources + "\n\nVideos: " + CREDITS,
-                          "pt": "\n\n" + sources + "\n\nVídeos: " + CREDITS})
+                         {"es": "\n\nFuentes: " + sources + "\n\nVídeos: " + CREDITS,
+                          "fr": "\n\nSources : " + sources + "\n\nClips vidéo : " + CREDITS})
     long_status = publish_status()
     resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
                   loc=long_loc, status=long_status)
@@ -1665,11 +1646,8 @@ if sd and sd.get("scenes"):
         link = ": https://youtu.be/" + resp["id"] + "\n\n#Shorts\n\n"
         s_loc = add_langs(s_loc, s_title, s_desc, sd,
                           {"es": "\n\nVideo completo" + link + "Videos: " + CREDITS,
-                           "pt": "\n\nVídeo completo" + link + "Vídeos: " + CREDITS}, " #Shorts")
-        anchor = long_go_live
-        if PUBLISH_NOW:  # يبقى موعد الـShort على الشبكة اليومية فلا يتزاحم مع الغد
-            anchor = anchor.replace(hour=PUBLISH_UTC[0], minute=PUBLISH_UTC[1], second=0, microsecond=0)
-        short_status = publish_status(not_before=anchor + timedelta(hours=48))
+                           "fr": "\n\nVidéo complète" + link + "Vidéos : " + CREDITS}, " #Shorts")
+        short_status = publish_status(not_before=long_go_live + timedelta(hours=3), slot="short")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc, status=short_status)
         print("short uploaded:", sr["id"], "| planned go-live:", short_status.get("publishAt", "not scheduled by privacy setting"))
         if short_cover:

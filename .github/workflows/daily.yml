@@ -28,6 +28,13 @@ jobs:
         with:
           ref: main  # أحدث نسخة، لنرى ما رفعته محاولة سابقة
           fetch-depth: 50
+      - name: Restore Gemini usage accounting
+        uses: actions/cache/restore@v4
+        with:
+          path: .state/gemini_usage.sqlite3
+          key: gemini-usage-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gemini-usage-
       - name: Skip if today's video is already uploaded
         id: gate
         run: |
@@ -47,7 +54,7 @@ jobs:
           pip install -r requirements.txt
       - name: Check Python syntax
         if: steps.gate.outputs.skip != 'true'
-        run: python -m py_compile main.py media_quality.py production_schedule.py
+        run: python -m py_compile main.py media_quality.py production_schedule.py gemini_router.py
       - run: python main.py
         if: steps.gate.outputs.skip != 'true'
         env:
@@ -73,6 +80,21 @@ jobs:
           else
             echo "No quality report was generated." >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -f gemini_usage_report.json ]; then
+            echo -e "\n## Gemini request and token accounting\n" >> "$GITHUB_STEP_SUMMARY"
+            cat gemini_usage_report.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Prepare Gemini usage cache
+        if: always()
+        run: |
+          mkdir -p .state
+          touch .state/gemini_usage.sqlite3
+      - name: Persist Gemini usage accounting
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .state/gemini_usage.sqlite3
+          key: gemini-usage-${{ github.run_id }}-${{ github.run_attempt }}
       - if: always()  # نسخة للمراجعة، تُحذف تلقائيًا بعد أسبوع
         uses: actions/upload-artifact@v4
         with:
@@ -81,6 +103,7 @@ jobs:
             final_*.mp4
             thumb*.jpg
             quality_report.json
+            gemini_usage_report.json
           retention-days: 7
           if-no-files-found: ignore
       - if: always() && steps.gate.outputs.skip != 'true'  # يحفظ الموضوع حتى لو فشلت خطوة بعد الرفع
