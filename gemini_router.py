@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+from contextlib import contextmanager
 import os
 import random
 import re
@@ -137,7 +138,7 @@ def classify_provider_error(error: BaseException) -> str:
         return "rate_limit"
     if any(term in message for term in (
         "500", "502", "503", "504", "unavailable", "deadline_exceeded",
-        "timed out", "timeout", "connection reset", "temporarily unavailable",
+        "timed out", "timeout", "connection reset", "connectionerror", "name resolution", "remote end closed", "temporarily unavailable",
     )):
         return "transient"
     return "request_error"
@@ -186,8 +187,20 @@ class GeminiRouter:
         conn.execute("PRAGMA busy_timeout=30000")
         return conn
 
+    @contextmanager
+    def _database(self):
+        conn = self._connect()
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
     def _initialize_database(self) -> None:
-        with self._connect() as conn:
+        with self._database() as conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS api_calls (
@@ -224,7 +237,7 @@ class GeminiRouter:
         pacific_day = current.astimezone(PACIFIC).date().isoformat()
         limits = self.limits[model]
 
-        with self._connect() as conn:
+        with self._database() as conn:
             conn.execute("BEGIN IMMEDIATE")
             recent = conn.execute(
                 """
