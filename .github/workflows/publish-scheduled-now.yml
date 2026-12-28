@@ -1,0 +1,31 @@
+name: publish-scheduled-youtube-now
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".publish-scheduled-now"
+  workflow_dispatch:
+concurrency:
+  group: publish-scheduled-youtube-now
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install YouTube API client
+        run: pip install google-api-python-client google-auth
+      - name: Publish existing scheduled videos now
+        run: python publish_scheduled_now.py
+        env:
+          YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH_EDIT: ${{ secrets.YTREFRESH_EDIT }}
