@@ -93,6 +93,7 @@ def update_one(api, video_id, item, localized):
         "ar": arabic["title"],
         "en": localized["en"]["title"],
         "es": localized["es"]["title"],
+        "pt": localized["pt"]["title"],
         "fr": localized["fr"]["title"],
     }
     last_values = {}
@@ -107,12 +108,12 @@ def update_one(api, video_id, item, localized):
                 "snippet": (saved.get("snippet") or {}).get("title"),
                 **{
                     code: (saved_localizations.get(code) or {}).get("title")
-                    for code in ("ar", "en", "es", "fr")
+                    for code in ("ar", "en", "es", "pt", "fr")
                 },
             }
             if (
                 last_values["snippet"] == expected["ar"]
-                and all(last_values[code] == expected[code] for code in ("ar", "en", "es", "fr"))
+                and all(last_values[code] == expected[code] for code in ("ar", "en", "es", "pt", "fr"))
             ):
                 return
         if attempt < 5:
