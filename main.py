@@ -157,7 +157,10 @@ def duplicate_of(x, model):
 
 
 cands = candidate_models()
-print("models to try:", cands)def ask_json(contents, first, parse, label, rounds=2):
+print("models to try:", cands)
+
+
+def ask_json(contents, first, parse, label, rounds=2):
     """Delegate every text/JSON request to the bounded approved-model router."""
     for rnd in range(rounds):
         try:
