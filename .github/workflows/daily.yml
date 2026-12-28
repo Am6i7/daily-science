@@ -84,6 +84,11 @@ jobs:
             echo -e "\n## Gemini request and token accounting\n" >> "$GITHUB_STEP_SUMMARY"
             cat gemini_usage_report.json >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Prepare Gemini usage cache
+        if: always()
+        run: |
+          mkdir -p .state
+          touch .state/gemini_usage.sqlite3
       - name: Persist Gemini usage accounting
         if: always()
         uses: actions/cache/save@v4
