@@ -34,8 +34,8 @@ class PublicationScheduleTests(unittest.TestCase):
         self.assertEqual(short_go_live.date(), long_go_live.date())
 
     def test_short_slot_respects_not_before_and_lead_time(self):
-        now = datetime(2026, 12, 27, 16, 0, tzinfo=timezone.utc)
-        earliest = datetime(2026, 12, 27, 17, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 12, 27, 17, 30, tzinfo=timezone.utc)
+        earliest = datetime(2026, 12, 27, 17, 40, tzinfo=timezone.utc)
         result = next_publish_at(now, not_before=earliest, slot="short")
         self.assertEqual(result, datetime(2026, 12, 28, 17, 53, tzinfo=timezone.utc))
 
