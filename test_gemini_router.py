@@ -157,6 +157,22 @@ class GeminiRouterTests(unittest.TestCase):
             self.assertEqual(model, "model-b")
             self.assertEqual(client.models.calls, ["model-a", "model-b"])
 
+    def test_403_resource_exhausted_is_rate_limit_not_permission(self):
+        actions = {
+            "model-a": [RuntimeError("403 RESOURCE_EXHAUSTED: quota exceeded")],
+            "model-b": [SimpleNamespace(usage_metadata=None, text="ok")],
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            client = FakeClient(actions)
+            router = GeminiRouter(
+                client,
+                database_path=Path(folder) / "usage.sqlite3",
+                models=("model-a", "model-b"),
+            )
+            _, model = router.generate_content("brief prompt")
+            self.assertEqual(model, "model-b")
+            self.assertEqual(client.models.calls, ["model-a", "model-b"])
+
     def test_404_model_not_found_is_skipped(self):
         actions = {
             "model-a": [RuntimeError("404 NOT_FOUND: model not found")],
