@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from datetime import datetime, timezone
 
+from source_verification import validate_source_records
+
 
 class QualityGateError(RuntimeError):
     pass
@@ -71,7 +73,46 @@ def _weak_opening(narration: str) -> str | None:
     return None
 
 
-def audit_script(data: dict[str, Any]) -> dict[str, Any]:
+WHAT_IF_STAGES = (
+    "premise",
+    "immediate_effect",
+    "secondary_effect",
+    "systemic_consequence",
+)
+WHAT_IF_CONFIDENCE = {"established", "model_based", "speculative"}
+
+
+def _what_if_chain_errors(data: dict[str, Any], scene_count: int) -> list[str]:
+    if data.get("format") != "what_if":
+        if data.get("what_if_chain") not in (None, []):
+            return ["what_if_chain يجب أن تكون فارغة عندما لا يكون النمط what_if"]
+        return []
+    chain = data.get("what_if_chain")
+    if not isinstance(chain, list) or len(chain) != 4:
+        return ["نمط ماذا لو؟ يتطلب أربع مراحل سببية مرتبة داخل what_if_chain"]
+    errors: list[str] = []
+    previous_scene = 0
+    for index, (item, expected_stage) in enumerate(zip(chain, WHAT_IF_STAGES), 1):
+        if not isinstance(item, dict):
+            errors.append(f"مرحلة ماذا لو؟ رقم {index} غير صالحة")
+            continue
+        if item.get("stage") != expected_stage:
+            errors.append(f"ترتيب مراحل ماذا لو؟ غير صحيح عند المرحلة {index}")
+        scene_index = item.get("scene_index")
+        if isinstance(scene_index, bool) or not isinstance(scene_index, int) or not 1 <= scene_index <= scene_count:
+            errors.append(f"مرحلة ماذا لو؟ رقم {index} يجب أن ترتبط بمشهد موجود")
+        elif scene_index <= previous_scene:
+            errors.append("مشاهد سلسلة ماذا لو؟ يجب أن تكون متتابعة بترتيب تصاعدي")
+        else:
+            previous_scene = scene_index
+        if _words(item.get("cause")) < 6 or _words(item.get("effect")) < 6:
+            errors.append(f"مرحلة ماذا لو؟ رقم {index} تحتاج سببًا ونتيجة محددين")
+        if item.get("confidence") not in WHAT_IF_CONFIDENCE:
+            errors.append(f"درجة اليقين في مرحلة ماذا لو؟ رقم {index} غير صالحة")
+    return errors
+
+
+def audit_script(data: dict[str, Any], expected_format: str | None = None) -> dict[str, Any]:
     """Strict pre-TTS gate for script length, hook, repetition and packaging."""
     errors: list[str] = []
     warnings: list[str] = []
@@ -90,8 +131,13 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
         errors.append("وصف الفيديو مفقود")
     if not str(data.get("topic") or "").strip():
         errors.append("موضوع الفيديو مفقود")
-    if data.get("format") not in {"what_if", "unusual_creature", "myth_busting", "everyday_technology"}:
-        fixable.append("اختر نمطًا واحدًا من الأنماط العلمية الأربعة المعتمدة")
+    allowed_formats = {"what_if", "unusual_creature", "myth_busting", "everyday_technology"}
+    if data.get("format") not in allowed_formats:
+        errors.append("حقل format ليس واحدًا من الأنماط العلمية الأربعة")
+    elif expected_format is not None and data.get("format") != expected_format:
+        errors.append(f"النمط لا يطابق النمط الإلزامي لهذه الجولة: {expected_format}")
+    errors.extend(_what_if_chain_errors(data, len(scenes)))
+
     if len(scenes) < 6 or len(scenes) > 14:
         errors.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")
     elif not 8 <= len(scenes) <= 10:
@@ -101,11 +147,9 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
     elif not 300 <= long_words <= 380:
         fixable.append(f"عدد كلمات سرد الفيديو الطويل يجب أن يكون 300–380؛ الحالي {long_words}")
 
-    sources = len(data.get("sources") or [])
-    if sources == 0:
-        errors.append("يلزم إدراج مصدرين علميين على الأقل")
-    elif sources < 2:
-        fixable.append("يلزم إدراج مصدرين علميين على الأقل")
+    source_records = data.get("sources") or []
+    errors.extend(validate_source_records(source_records))
+    sources = len(source_records)
     if not 8 <= len(data.get("tags") or []) <= 15:
         fixable.append("عدد الوسوم يجب أن يكون 8–15")
 
@@ -178,6 +222,7 @@ def audit_script(data: dict[str, Any]) -> dict[str, Any]:
             "shortSceneCount": len(short_scenes),
             "shortWordCount": short_words,
             "sourceCount": sources,
+            "whatIfChainCount": len(data.get("what_if_chain") or []) if isinstance(data.get("what_if_chain"), list) else 0,
             "tagCount": len(data.get("tags") or []),
             "shortHookWordCount": _words(short.get("hook_text", "")),
             "thumbnailTextWordCount": _words(thumb_text),

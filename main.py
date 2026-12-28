@@ -1,6 +1,7 @@
 import atexit
 import shutil
 from media_quality import audit_script, audit_media, audit_thumbnail, write_quality_report, QualityGateError
+from source_verification import verify_source_urls
 from production_schedule import youtube_status, publication_time
 from gemini_router import GeminiRouter
 from datetime import datetime, timedelta, timezone
@@ -26,17 +27,26 @@ FPS = 30
 CREDITS = "Pixabay, NASA" + (", Pexels" if os.environ.get("PEXELSKEY") else "")
 DRY_RUN = os.environ.get("DRY_RUN") == "true"  # يصنع الفيديو ولا ينشره
 
-# أسلوب مختلف كل يوم حتى لا تبدو الفيديوهات نسخة من قالب واحد
-STYLES = [
-    "ماذا لو؟: ابنِ فرضية علمية مثيرة، ثم تتبّع نتائجها الواقعية خطوة بخطوة.",
-    "أسرار الكائنات الغريبة: اكشف قدرة غير مألوفة لكائن محدد، مع أمثلة بصرية دقيقة.",
-    "تصحيح المفاهيم الشائعة: ابدأ بمعتقد منتشر، ثم اختبره بالدليل وصحح الفهم.",
-    "كيف تعمل التقنيات اليومية؟: فكّك تقنية مألوفة مثل GPS أو الشاشة أو الميكروويف بطريقة سهلة.",
-]
+# النمط يُختار برمجيًا بالتتابع، ثم يُفرض على كل استجابة وإصلاح.
+STYLE_PROFILES = {
+    "what_if": "ماذا لو؟: ابنِ فرضية علمية محددة، ثم تتبّع سلسلة نتائج سببية مترابطة من الأثر الأول إلى النتيجة الأوسع، مع الفصل بين الثابت والنموذج والافتراض.",
+    "unusual_creature": "أسرار الكائنات الغريبة: اكشف تكيفًا أو قدرة غير مألوفة لكائن محدد، واربط كل مشهد بتفسير علمي واضح.",
+    "myth_busting": "تصحيح المفاهيم الشائعة: اذكر اعتقادًا شائعًا بصياغة منصفة، ثم اختبره بالأدلة وبيّن الجزء الصحيح والخاطئ.",
+    "everyday_technology": "كيف تعمل التقنيات اليومية؟: فكّك تقنية مألوفة إلى خطوات مترابطة من المدخلات إلى الآلية فالنتيجة، بلغة بسيطة.",
+}
+STYLE_NAMES = {
+    "what_if": "ماذا لو؟",
+    "unusual_creature": "أسرار الكائنات الغريبة",
+    "myth_busting": "تصحيح المفاهيم الشائعة",
+    "everyday_technology": "كيف تعمل التقنيات اليومية",
+}
 hist = json.load(open("topics.json", encoding="utf-8")) if os.path.exists("topics.json") else []
+EXPECTED_FORMAT = list(STYLE_PROFILES)[len(hist) % len(STYLE_PROFILES)]
 PROMPT = (open("prompt.txt", encoding="utf-8").read()
           .replace("HISTORY", " | ".join(hist[-80:]))
-          .replace("NARRATIVE_STYLE", STYLES[len(hist) % len(STYLES)]))
+          .replace("NARRATIVE_STYLE", STYLE_PROFILES[EXPECTED_FORMAT])
+          .replace("REQUIRED_FORMAT", EXPECTED_FORMAT)
+          .replace("STYLE_NAME", STYLE_NAMES[EXPECTED_FORMAT]))
 
 
 def channel_lessons():
@@ -125,8 +135,8 @@ def check(x):
     for k in ("title", "description", "topic", "scenes"):
         if not x.get(k):
             raise ValueError(f"missing field: {k}")
-    if x.get("format") not in {"what_if", "unusual_creature", "myth_busting", "everyday_technology"}:
-        raise ValueError("format must be one of the four supported science patterns")
+    if x.get("format") != EXPECTED_FORMAT:
+        raise ValueError(f"format must match this run's required pattern: {EXPECTED_FORMAT}")
     for sc in x["scenes"]:
         if not sc.get("narration", "").strip() or not sc.get("visual_query_en"):
             raise ValueError("incomplete scene")
@@ -192,13 +202,16 @@ def write_script():
         prompt += f'\n\nمرفوض لأنه مكرر: "{x["topic"]}". اختر فكرة مختلفة تمامًا من مجال آخر.'
 
 
-REVIEW = """أنت مدقق علمي ومحرر صارم. راجع سيناريو الفيديو التالي (JSON):
+REVIEW = f"""أنت مدقق علمي ومحرر صارم. راجع سيناريو الفيديو التالي (JSON):
 1. صحح أي معلومة خاطئة، واحذف أي رقم أو ادعاء غير متأكد منه.
 2. احذف المبالغات مثل: أكبر، أول، الوحيد، دائمًا، إلا إن كانت ثابتة علميًا. وتأكد أن visual_query_en يطابق ما يقال في مشهده.
 3. اجعل أول جملة منطوقة في الـShort سؤالًا مثيرًا أو حقيقة غير متوقعة من 4 إلى 6 كلمات فقط، بلا تحية أو مقدمة. أبقِ سرد الـShort من 55 إلى 70 كلمة ليناسب 25–35 ثانية، واختم بسؤال ذكي واضح يدعو للتعليق.
 4. احذف الحشو والتكرار، مع الحفاظ على عدد المشاهد وطول السرد تقريبًا.
 5. أبقِ السرد مشكلًا تشكيلًا كاملًا، وأبقِ كل الحقول.
 6. تأكد أن title_en و title_es و title_pt (في الفيديو والـShort) تطابق معنى title العربي تمامًا، وصححها إن اختلفت أو إن غيّرت العنوان العربي.
+7. لا تغيّر قيمة format المطلوبة في هذه الجولة؛ القيمة الإلزامية هي: {EXPECTED_FORMAT}.
+8. يجب أن تكون sources من 2 إلى 4 كائنات، ولكل مصدر title وURL مباشر وsupports يحدد الادعاء الذي يدعمه. لا تخترع مصدرًا أو رابطًا.
+9. إذا كان format هو what_if، فتحقق من وجود what_if_chain بأربع مراحل سببية مرتبة ومطابقة للمشاهد. لا تجعل الفرضية حقيقة مؤكدة ولا تعرض نتيجة تخمينية كأنها يقين.
 أخرج JSON فقط بالشكل نفسه.
 
 """
@@ -231,14 +244,14 @@ def review(draft, model):
 def repair(draft, model):
     """يطلب من النموذج إصلاح ما خالف الشروط (غالبًا سرد أقصر من المطلوب) قبل صنع الفيديو."""
     def distance(x):  # الأقل أفضل
-        a = audit_script(x)
+        a = audit_script(x, expected_format=EXPECTED_FORMAT)
         n = a["metrics"]["longWordCount"]
         sn = a["metrics"]["shortWordCount"]
         return (len(a["errors"]), len(a["fixable"]), max(300 - n, n - 380, 0), max(55 - sn, sn - 70, 0))
 
     best = draft
     for attempt in range(3):
-        a = audit_script(best)
+        a = audit_script(best, expected_format=EXPECTED_FORMAT)
         problems = a["errors"] + a["fixable"]
         if not problems:
             break
@@ -295,27 +308,29 @@ def grow_short(x, model):
     return x
 
 
-def short_only(errors):
-    return all("الشورت" in e for e in errors)
-
-
-for draft_no in range(3):  # سيناريو معيب لا يضيّع اليوم: نكتب غيره
+for draft_no in range(3):
     draft, m = write_script()
-    d = safe_fixes(grow_short(repair(review(draft, m), m), m))
-    result = audit_script(d)
-    if not result["errors"]:
+    d = grow_short(repair(review(draft, m), m), m)
+    result = audit_script(d, expected_format=EXPECTED_FORMAT)
+
+    # لا نتحقق من الشبكة إلا بعد اجتياز البنية والمحتوى كل الشروط المحلية.
+    if result["passed"]:
+        source_errors, checked_sources = verify_source_urls(d.get("sources"))
+        result["sourceVerification"] = checked_sources
+        if source_errors:
+            result["errors"].extend(source_errors)
+            result["passed"] = False
+
+    if result["passed"]:
         break
-    print("draft", draft_no + 1, "rejected:", "; ".join(result["errors"]))
-    if draft_no == 2 and short_only(result["errors"]):  # خلل الـShort وحده لا يمنع الفيديو الطويل
-        d["short"] = None
-        result = audit_script(d)
+    problems = result.get("errors", []) + result.get("fixable", [])
+    print("draft", draft_no + 1, "rejected:", "; ".join(problems)[:700])
+
 quality_results = [result]
 write_quality_report(quality_results)
-if result["errors"]:
-    raise QualityGateError("Script quality gate failed: " + "; ".join(result["errors"]))
-if result["fixable"]:
-    print("script accepted with notes:", "; ".join(result["fixable"]))
-    result["blocking"] = False  # ملاحظات شكلية لا توقف النشر
+if not result["passed"]:
+    problems = result.get("errors", []) + result.get("fixable", [])
+    raise QualityGateError("Strict script/source quality gate failed: " + "; ".join(problems))
 used_clips = set()
 verified = []  # لقطات شاهدها النموذج وقبلها، نعيد استعمالها بدل لقطة لا علاقة لها
 searches = {}
