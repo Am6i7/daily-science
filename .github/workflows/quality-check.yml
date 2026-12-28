@@ -15,6 +15,11 @@ on:
       - 'translate.py'
       - 'update_title_metadata.py'
       - 'title_updates.json'
+      - 'inspect_title_metadata.py'
+      - 'update_title_metadata.py'
+      - 'title_updates.json'
+      - '.github/workflows/update-title-metadata.yml'
+      - '.github/workflows/inspect-title-metadata.yml'
       - 'thumbs.py'
       - '.github/workflows/quality-check.yml'
   pull_request:
@@ -41,6 +46,6 @@ jobs:
         with:
           python-version: '3.11'
       - name: Compile production code
-        run: python -m py_compile main.py media_quality.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_publishing_schedule.py test_gemini_router.py translate.py update_title_metadata.py thumbs.py
+        run: python -m py_compile main.py media_quality.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_publishing_schedule.py test_gemini_router.py translate.py update_title_metadata.py inspect_title_metadata.py thumbs.py
       - name: Run quality-gate tests
         run: python -m unittest -v test_media_quality test_publishing_schedule test_gemini_router
