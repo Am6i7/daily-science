@@ -48,10 +48,10 @@ class SourceVerificationTests(unittest.TestCase):
 
     @patch("source_verification.requests.get")
     def test_live_check_blocks_unavailable_page(self, get):
-        get.side_effect = [Mock(status_code=404, url=valid_sources()[0]["url"])]
+        get.side_effect = [\n            Mock(status_code=404, url=valid_sources()[0]["url"]),\n            Mock(status_code=200, url=valid_sources()[1]["url"]),\n        ]
         errors, checked = verify_source_urls(valid_sources())
         self.assertTrue(any("HTTP 404" in item for item in errors))
-        self.assertEqual(checked, [])
+        self.assertEqual(len(checked), 1)
 
 
 if __name__ == "__main__":
