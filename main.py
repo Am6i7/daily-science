@@ -3,6 +3,7 @@ import shutil
 from media_quality import audit_script, audit_media, audit_thumbnail, write_quality_report, QualityGateError
 from production_schedule import youtube_status, publication_time
 from gemini_router import GeminiRouter
+from publication_state import record_upload
 from datetime import datetime, timedelta, timezone
 import os, json, random, subprocess, asyncio, pathlib, requests, re, time, wave, difflib, math, array
 from google import genai
@@ -1609,6 +1610,9 @@ if DRY_RUN:
 
 if SHORT_FOR:
     resp, long_go_live = {"id": SHORT_FOR}, datetime.now(timezone.utc)
+    # Preserve the long-video ID for the scheduled retry state when this is a
+    # manually requested Short-only recovery.
+    record_upload("long", resp["id"], published_at=long_go_live)
 else:
     sources = "\n".join(d.get("sources", []))
     long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
@@ -1620,6 +1624,7 @@ else:
     long_go_live = publication_time(long_status)
     print("long planned go-live:", long_go_live.isoformat())
     print("long video uploaded:", resp["id"])
+    record_upload("long", resp["id"], published_at=long_go_live)
     hist.append(d["topic"])
     json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     if cover:
@@ -1632,7 +1637,9 @@ else:
     else:
         print("thumbnail unavailable; YouTube default thumbnail will remain")
 
-if sd and sd.get("scenes"):
+short_uploaded = False
+short_error = None
+if sd and sd.get("scenes") and short_path:
     try:
         s_title = (sd.get("title") or d["title"]).replace("#Shorts", "").strip()[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
@@ -1649,6 +1656,8 @@ if sd and sd.get("scenes"):
                            "fr": "\n\nVidéo complète" + link + "Vidéos : " + CREDITS}, " #Shorts")
         short_status = publish_status(not_before=long_go_live + timedelta(hours=3), slot="short")
         sr = upload(yt, short_path, s_title, s_desc, s_tags, loc=s_loc, status=short_status)
+        record_upload("short", sr["id"], published_at=publication_time(short_status))
+        short_uploaded = True
         print("short uploaded:", sr["id"], "| planned go-live:", short_status.get("publishAt", "not scheduled by privacy setting"))
         if short_cover:
             try:  # يوتيوب يقبل صورة الـShort بعد اكتمال معالجته
@@ -1661,6 +1670,15 @@ if sd and sd.get("scenes"):
         else:
             print("Short thumbnail unavailable; YouTube default thumbnail will remain")
     except Exception as e:
-        print("short failed:", e)
+        short_error = str(e)
+        print("short failed:", short_error)
 else:
+    short_error = "no acceptable Short was produced"
     print("no short in model output")
+
+if not short_uploaded:
+    raise RuntimeError(
+        "The long video is uploaded, but today's Short is not. The long ID was saved in "
+        "publication_state.json so the next scheduled retry can run Short-only. "
+        + str(short_error or "")
+    )
