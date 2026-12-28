@@ -35,14 +35,38 @@ jobs:
           key: gemini-usage-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             gemini-usage-
-      - name: Skip if today's video is already uploaded
+      - name: Skip only after both today's videos are uploaded
         id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          done_today=$(git log --since="$(date -u +%F)T00:00:00Z" --author=bot --format=%h -- topics.json)
-          if [ "${{ github.event_name }}" = "schedule" ] && [ -n "$done_today" ]; then
-            echo "Today's video is already uploaded."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+          python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          today = datetime.now(ZoneInfo("Asia/Aden")).date().isoformat()
+          try:
+              state = json.loads(Path("publication_state.json").read_text(encoding="utf-8"))
+          except FileNotFoundError:
+              state = {}
+          record = state.get(today, {}) if isinstance(state, dict) else {}
+          long_id = str(record.get("long_video_id") or "").strip()
+          short_id = str(record.get("short_video_id") or "").strip()
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              if os.environ.get("EVENT_NAME") == "schedule":
+                  if long_id and short_id:
+                      print(f"Both today's videos are confirmed: long={long_id}, short={short_id}")
+                      output.write("skip=true\\n")
+                  elif long_id:
+                      print(f"Long video {long_id} exists but today's Short is missing; retrying Short only.")
+                      output.write(f"short_for={long_id}\\n")
+                  else:
+                      print("No confirmed long video for today; run the full daily pipeline.")
+          PY
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.skip != 'true'
         with:
@@ -54,12 +78,12 @@ jobs:
           pip install -r requirements.txt
       - name: Check Python syntax
         if: steps.gate.outputs.skip != 'true'
-        run: python -m py_compile main.py media_quality.py production_schedule.py gemini_router.py
+        run: python -m py_compile main.py media_quality.py production_schedule.py gemini_router.py publication_state.py
       - run: python main.py
         if: steps.gate.outputs.skip != 'true'
         env:
           PUBLISH_NOW: ${{ inputs.publish_now }}
-          SHORT_FOR: ${{ inputs.short_for }}
+          SHORT_FOR: ${{ inputs.short_for || steps.gate.outputs.short_for }}
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
           YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
           YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
@@ -111,6 +135,7 @@ jobs:
           git config user.name bot
           git config user.email bot@example.com
           git add topics.json thumbs_pending.txt thumbs_approved
-          git commit -m "update topics" || true
+          if [ -f publication_state.json ]; then git add publication_state.json; fi
+          git commit -m "update daily publication state" || true
           git pull --rebase
           git push
