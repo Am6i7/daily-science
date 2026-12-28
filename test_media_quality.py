@@ -29,7 +29,18 @@ def valid_payload():
         "topic": "غرائب الأخطبوط",
         "title": "كيف يعيش الأخطبوط بقلوبه الثلاثة؟",
         "description": "شرح علمي مبسط عن الأخطبوط.",
-        "sources": ["Smithsonian — si.edu", "Britannica — britannica.com"],
+        "sources": [
+            {
+                "title": "Smithsonian Ocean — Octopuses",
+                "url": "https://ocean.si.edu/ocean-life/invertebrates/octopuses",
+                "supports": "تشريح الأخطبوط وعدد قلوبه ووظائفها الأساسية.",
+            },
+            {
+                "title": "Encyclopaedia Britannica — Octopus",
+                "url": "https://www.britannica.com/animal/octopus-mollusk",
+                "supports": "خصائص الأخطبوط التشريحية وسلوكه وتكيفاته البحرية.",
+            },
+        ],
         "tags": ["أخطبوط", "أحياء", "محيط", "كائنات", "علم", "بحر", "حيوانات", "علوم"],
         "thumb_text": "نبض غريب",
         "scenes": long_scenes,
@@ -59,6 +70,43 @@ class ScriptQualityTests(unittest.TestCase):
         result = audit_script(payload)
         self.assertFalse(result["passed"])
         self.assertTrue(any("55–70" in item or "4 مشاهد" in item for item in result["errors"]))
+
+
+    def test_selected_format_must_match_expected_format(self):
+        result = audit_script(valid_payload(), expected_format="what_if")
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("النمط لا يطابق" in item for item in result["errors"]))
+
+    def test_what_if_requires_four_causal_stages(self):
+        payload = valid_payload()
+        payload["format"] = "what_if"
+        result = audit_script(payload, expected_format="what_if")
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("أربع مراحل سببية" in item for item in result["errors"]))
+
+    def test_what_if_accepts_ordered_scene_linked_chain(self):
+        payload = valid_payload()
+        payload["format"] = "what_if"
+        payload["what_if_chain"] = [
+            {"stage": "premise", "scene_index": 1, "cause": "نفترض تغيرًا محددًا في البيئة الأساسية للنظام", "effect": "يبدأ النظام بالتأثر مباشرة وفق الآلية المعروفة", "confidence": "established"},
+            {"stage": "immediate_effect", "scene_index": 3, "cause": "التغير الأول يعطل وظيفة تعتمد على هذا العامل", "effect": "تظهر نتيجة مباشرة يمكن تفسيرها بالآلية العلمية", "confidence": "model_based"},
+            {"stage": "secondary_effect", "scene_index": 5, "cause": "النتيجة المباشرة تغيّر تفاعل عناصر أخرى في النظام", "effect": "تنتج عنها آثار متتابعة لا تحدث بصورة مستقلة", "confidence": "model_based"},
+            {"stage": "systemic_consequence", "scene_index": 8, "cause": "تتراكم الآثار السابقة لتغيّر توازن النظام الأوسع", "effect": "تظهر النتيجة النهائية مع توضيح حدود هذا الافتراض", "confidence": "speculative"},
+        ]
+        result = audit_script(payload, expected_format="what_if")
+        self.assertFalse(any("what_if_chain" in item or "مراحل ماذا لو" in item for item in result["errors"]), result["errors"])
+
+    def test_what_if_chain_rejects_out_of_order_steps(self):
+        payload = valid_payload()
+        payload["format"] = "what_if"
+        payload["what_if_chain"] = [
+            {"stage": "immediate_effect", "scene_index": 1, "cause": "سبب علمي محدد ومذكور ضمن سياق السرد", "effect": "نتيجة مباشرة مرتبطة بالسبب السابق في السيناريو", "confidence": "established"},
+            {"stage": "premise", "scene_index": 3, "cause": "فرضية محددة تغير أحد عوامل النظام الأساسي", "effect": "الأثر الذي تتوقعه الآلية المعروفة بعد التغيير", "confidence": "model_based"},
+            {"stage": "secondary_effect", "scene_index": 5, "cause": "الأثر المباشر يغير تفاعل عناصر النظام الأخرى", "effect": "تظهر نتيجة ثانية مترابطة مع التغير الأول", "confidence": "model_based"},
+            {"stage": "systemic_consequence", "scene_index": 8, "cause": "تتجمع النتائج لتؤثر في النظام الأكبر كله", "effect": "تظهر النتيجة النهائية مع بيان حدود الاستنتاج", "confidence": "speculative"},
+        ]
+        result = audit_script(payload, expected_format="what_if")
+        self.assertTrue(any("ترتيب مراحل ماذا لو" in item for item in result["errors"]))
 
     def test_missing_scientific_sources_is_blocked(self):
         payload = valid_payload()
