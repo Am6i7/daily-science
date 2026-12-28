@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths:
       - 'main.py'
+      - 'gemini_router.py'
+      - 'test_gemini_router.py'
+      - 'gemini_router.py'
+      - 'test_gemini_router.py'
       - 'media_quality.py'
       - 'production_schedule.py'
       - 'publish.py'
@@ -34,6 +38,6 @@ jobs:
         with:
           python-version: '3.11'
       - name: Compile production code
-        run: python -m py_compile main.py media_quality.py production_schedule.py publish.py test_media_quality.py test_publishing_schedule.py thumbs.py
+        run: python -m py_compile main.py media_quality.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_publishing_schedule.py test_gemini_router.py thumbs.py
       - name: Run quality-gate tests
-        run: python -m unittest -v test_media_quality test_publishing_schedule
+        run: python -m unittest -v test_media_quality test_publishing_schedule test_gemini_router
