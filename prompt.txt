@@ -105,8 +105,8 @@
   "description_pt": "...",
   "tags": ["...", "..."],
   "sources": [
-    {"title": "اسم الجهة وعنوان الصفحة", "url": "https://trusted-publisher.example/science/article", "supports": "الادعاء المحدد الذي يدعمه هذا المصدر داخل السرد"},
-    {"title": "اسم جهة علمية أخرى وعنوان الصفحة", "url": "https://another-trusted-publisher.example/science/article", "supports": "ادعاء علمي آخر يطابق محتوى الصفحة"}
+    {"title": "اسم الجهة وعنوان الصفحة", "url": "https://ocean.si.edu/ocean-life/invertebrates/octopuses", "supports": "الادعاء المحدد الذي يدعمه هذا المصدر داخل السرد"},
+    {"title": "اسم جهة علمية أخرى وعنوان الصفحة", "url": "https://www.britannica.com/animal/octopus-mollusk", "supports": "ادعاء علمي آخر يطابق محتوى الصفحة"}
   ],
   "what_if_chain": [],
   "thumb_text": "...",
