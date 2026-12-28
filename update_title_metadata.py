@@ -87,19 +87,43 @@ def update_one(api, video_id, item, localized):
                 continue
             raise
 
-    # Re-read the resource so the workflow reports only confirmed saved titles.
-    confirmed = api.videos().list(
-        part="snippet,localizations", id=video_id, maxResults=1
-    ).execute().get("items", [])
-    if not confirmed:
-        raise RuntimeError(f"YouTube did not return video {video_id} after update")
-    saved = confirmed[0]
-    if saved["snippet"]["title"] != arabic["title"]:
-        raise RuntimeError(f"Arabic title verification failed for {video_id}")
-    saved_localizations = saved.get("localizations") or {}
-    for language in ("en", "es", "fr"):
-        if saved_localizations.get(language, {}).get("title") != localized[language]["title"]:
-            raise RuntimeError(f"{language} title verification failed for {video_id}")
+    # YouTube's read endpoint may briefly return a cached resource immediately
+    # after a successful videos.update. Poll for eventual consistency.
+    expected = {
+        "ar": arabic["title"],
+        "en": localized["en"]["title"],
+        "es": localized["es"]["title"],
+        "fr": localized["fr"]["title"],
+    }
+    last_values = {}
+    for attempt in range(6):
+        confirmed = api.videos().list(
+            part="snippet,localizations", id=video_id, maxResults=1
+        ).execute().get("items", [])
+        if confirmed:
+            saved = confirmed[0]
+            saved_localizations = saved.get("localizations") or {}
+            last_values = {
+                "snippet": (saved.get("snippet") or {}).get("title"),
+                **{
+                    code: (saved_localizations.get(code) or {}).get("title")
+                    for code in ("ar", "en", "es", "fr")
+                },
+            }
+            if (
+                last_values["snippet"] == expected["ar"]
+                and all(last_values[code] == expected[code] for code in ("ar", "en", "es", "fr"))
+            ):
+                return
+        if attempt < 5:
+            delay = min(8, 2 ** attempt)
+            print(f"waiting {delay}s for YouTube metadata to become readable: {video_id}")
+            time.sleep(delay)
+
+    raise RuntimeError(
+        f"title verification failed after retries for {video_id}; "
+        f"saved={last_values!r}; expected={expected!r}"
+    )
 
 
 def main():
