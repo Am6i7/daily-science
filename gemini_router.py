@@ -67,7 +67,8 @@ def _env_positive_int(name: str, default: int) -> int:
 
 
 def _model_env_prefix(model: str) -> str:
-    return "GEMINI_" + re.sub(r"[^A-Za-z0-9]+", "_", model).strip("_").upper()
+    base = model.removeprefix("gemini-") if model.startswith("gemini-") else model
+    return "GEMINI_" + re.sub(r"[^A-Za-z0-9]+", "_", base).strip("_").upper()
 
 
 def limits_from_environment(model: str) -> ModelLimits:
