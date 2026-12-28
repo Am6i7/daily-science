@@ -51,8 +51,8 @@
 - title_en: ترجمة إنجليزية طبيعية ودقيقة لـ title، لا تزيد عن 70 حرفًا، بالمعنى نفسه ودون مبالغة أو إضافة ما ليس في الفيديو.
 - description_en: ترجمة إنجليزية لـ description بالمعنى نفسه وعدد الأسطر نفسه، وتنتهي بسطر فيه 3 هاشتاقات إنجليزية مناسبة.
 - ترجمات العنوان (للفيديو والـShort) تنقل السؤال العربي نفسه: لا تضف اسمًا أو ادعاء غير موجود في title (مثل: أينشتاين)، ولا تبدّل معنى الفعل ("تسبقنا" في الساعات تعني run ahead لا beat)، ولا تغيّر المخاطَب أو الفاعل ("تضيع خريطتك" غير "تضيع أنت").
-- title_es و title_pt: ترجمة طبيعية لـ title بالإسبانية ثم بالبرتغالية (البرازيلية)، بشروط title_en نفسها.
-- description_es و description_pt: ترجمة لـ description بالإسبانية ثم بالبرتغالية، بشروط description_en نفسها وبهاشتاقات من اللغة نفسها.
+- title_es و title_fr: ترجمة طبيعية لـ title بالإسبانية ثم بالفرنسية، بشروط title_en نفسها.
+- description_es و description_fr: ترجمة لـ description بالإسبانية ثم بالفرنسية، بشروط description_en نفسها وبهاشتاقات من اللغة نفسها.
 - tags: من 8 إلى 12 وسمًا عربيًا وإنجليزيًا متعلقة بالموضوع.
 
 ## الصورة المصغرة
@@ -69,7 +69,7 @@
 - السرد مشكّل تشكيلًا كاملًا، والجمل قصيرة جدًا.
 - title: بلا تشكيل ولا يزيد عن 60 حرفًا. وdescription: سطران فقط.
 - title_en: ترجمة إنجليزية طبيعية لعنوان الـShort، لا تزيد عن 60 حرفًا. وdescription_en: ترجمة إنجليزية لوصف الـShort في سطرين فقط.
-- وكذلك title_es و title_pt و description_es و description_pt للـShort، بشروط ترجمته الإنجليزية نفسها.
+- وكذلك title_es و title_fr و description_es و description_fr للـShort، بشروط ترجمته الإنجليزية نفسها.
 - visual_query_en بنفس قواعد الفيديو الأساسي.
 
 - hook_text داخل short: عبارة افتتاحية من 4 إلى 6 كلمات بلا تشكيل، تظهر كبيرة على الشاشة خلال أول ثانيتين وتدعم أول جملة منطوقة.
@@ -84,11 +84,11 @@
   "title": "...",
   "title_en": "...",
   "title_es": "...",
-  "title_pt": "...",
+  "title_fr": "...",
   "description": "...",
   "description_en": "...",
   "description_es": "...",
-  "description_pt": "...",
+  "description_fr": "...",
   "tags": ["...", "..."],
   "sources": ["NASA — nasa.gov", "..."],
   "thumb_text": "...",
@@ -104,13 +104,13 @@
     "title": "...",
     "title_en": "...",
     "title_es": "...",
-    "title_pt": "...",
+    "title_fr": "...",
     "hook_text": "...",
     "thumb_text": "...",
     "description": "...",
     "description_en": "...",
     "description_es": "...",
-    "description_pt": "...",
+    "description_fr": "...",
     "scenes": [
       {"narration": "...", "visual_query_en": "..."},
       {"narration": "...", "visual_query_en": "..."}
