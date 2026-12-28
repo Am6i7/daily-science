@@ -81,6 +81,9 @@ def channel_lessons():
 
 
 PROMPT += channel_lessons()
+SHORT_FOR = os.environ.get("SHORT_FOR", "").strip()  # معرف فيديو طويل منشور ينقصه Short
+if SHORT_FOR and hist:
+    PROMPT += f'\n\nاستثناء من قاعدة التكرار: اكتب هذه المرة عن هذا الموضوع تحديدًا: "{hist[-1]}".'
 
 
 def sh(a):
@@ -195,7 +198,7 @@ def write_script():
         x, name = ask_json(prompt, cands[0], check, "script", rounds=4)
         if x is None:
             raise RuntimeError("Gemini failed on all models")
-        old = duplicate_of(x, name) if attempt < 2 else None  # لا نضيّع فيديو اليوم
+        old = duplicate_of(x, name) if attempt < 2 and not SHORT_FOR else None  # لا نضيّع فيديو اليوم
         if not old:
             print("OK with", name)
             return x, name
@@ -283,13 +286,36 @@ def safe_fixes(x):
     return x
 
 
+def grow_short(x, model):
+    short = x.get("short") or {}
+    scenes = short.get("scenes") or []
+    if len(scenes) != 4 or 55 <= sum(len(str(c.get("narration", "")).split()) for c in scenes) <= 70:
+        return x
+
+    def parse(data):
+        lines = [str(t).strip() for t in data["lines"]]
+        if len(lines) != 4 or not 55 <= sum(len(t.split()) for t in lines) <= 70:
+            raise ValueError(f"short lines have {sum(len(t.split()) for t in lines)} words")
+        return lines
+
+    ask = ("هذه أربعة مقاطع من سرد فيديو قصير. أعد كتابتها ليكون كل مقطع من 15 إلى 16 كلمة (المجموع 60 إلى 66 كلمة) "
+           "بمعلومات علمية ثابتة دون حشو أو تكرار، مع تشكيل كامل. أول جملة 4 إلى 6 كلمات، وآخر جملة سؤال للجمهور. "
+           'أخرج JSON فقط: {"lines": ["...", "...", "...", "..."]}\n' + json.dumps(
+               [c.get("narration") for c in scenes], ensure_ascii=False))
+    lines, _ = ask_json(ask, model, parse, "grow short", rounds=2)
+    if lines:
+        for scene, line in zip(scenes, lines):
+            scene["narration"] = line
+    return x
+
+
 def short_only(errors):
     return all("الشورت" in e for e in errors)
 
 
 for draft_no in range(3):  # سيناريو معيب لا يضيّع اليوم: نكتب غيره
     draft, m = write_script()
-    d = safe_fixes(repair(review(draft, m), m))
+    d = safe_fixes(grow_short(repair(review(draft, m), m), m))
     result = audit_script(d)
     if not result["errors"]:
         break
@@ -738,7 +764,9 @@ SHORT_PAUSE, SHORT_TARGET = 0.18, 30.0  # ثانية
 
 def short_tempo(seconds):
     """تسريع خفيف لصوت الـShort (6% إلى 15%) حتى يقترب من SHORT_TARGET ويبقى طبيعيًا."""
-    return min(1.15, max(1.10, seconds / SHORT_TARGET))
+    factor = min(1.15, max(1.10, seconds / SHORT_TARGET))
+    # تسجيل قصير: نخفف التسريع حتى لا ينزل عن حد الجودة (25 ثانية)
+    return max(0.90, seconds / 26.0) if seconds / factor < 26.0 else factor
 
 
 def speed_up(wav, timed, factor):
@@ -1418,17 +1446,19 @@ if not DRY_RUN:
 outro = {"narration": "اشْتَرِكُوا فِي الْقَنَاةِ، وَفَعِّلُوا الْجَرَسَ، لِيَصِلَكُمْ كُلُّ جَدِيدٍ.",
          "visual_query_en": d.get("subject_en") or d.get("thumb_query_en") or d["scenes"][-1]["visual_query_en"],
          "outro": True}
-long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
-quality_results.append(audit_media(long_path, "long"))
-write_quality_report(quality_results)
-if not quality_results[-1]["passed"]:
-    raise QualityGateError("Long video quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
-desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
-        + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
-desc_en = None
-if d.get("description_en"):
-    desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
-               + "\n\nVideo clips: " + CREDITS)
+long_path, starts, total, desc, desc_en = None, [], 0, "", None
+if not SHORT_FOR:
+    long_path, starts, total = build_video(d["scenes"] + [outro], "long", 1280, 720, LONG_STYLE, 5, cut=4.0)
+    quality_results.append(audit_media(long_path, "long"))
+    write_quality_report(quality_results)
+    if not quality_results[-1]["passed"]:
+        raise QualityGateError("Long video quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
+    desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
+            + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
+    desc_en = None
+    if d.get("description_en"):
+        desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
+                   + "\n\nVideo clips: " + CREDITS)
 
 
 def queue_thumb(vid, path):
@@ -1555,13 +1585,14 @@ if sd and sd.get("scenes"):
 cover = None
 short_cover = None
 try:
-    cover = thumbnail()
-    thumb_check = audit_thumbnail(cover, vertical=False)
-    quality_results.append(thumb_check)
-    write_quality_report(quality_results)
-    if not thumb_check["passed"]:
-        print("thumbnail failed technical QA:", thumb_check["errors"])
-        cover = None
+    cover = None if SHORT_FOR else thumbnail()
+    if cover:
+        thumb_check = audit_thumbnail(cover, vertical=False)
+        quality_results.append(thumb_check)
+        write_quality_report(quality_results)
+        if not thumb_check["passed"]:
+            print("thumbnail failed technical QA:", thumb_check["errors"])
+            cover = None
 except Exception as e:
     print("thumbnail generation skipped:", str(e)[:200])
     cover = None
@@ -1579,7 +1610,9 @@ if sd and short_path:
         print("Short thumbnail generation skipped:", str(e)[:200])
         short_cover = None
 
-if cover is None and not DRY_RUN:
+if SHORT_FOR and short_path is None:
+    raise QualityGateError("Short-only run produced no acceptable Short")
+if cover is None and not DRY_RUN and not SHORT_FOR:
     raise QualityGateError("No topic-matched long-form thumbnail was generated; refusing to upload without a designed cover")
 if short_path is not None and short_cover is None and not DRY_RUN:
     raise QualityGateError("No topic-matched Short thumbnail was generated; refusing to upload without a designed Short cover")
@@ -1593,27 +1626,30 @@ if DRY_RUN:
     print("DRY RUN: nothing was uploaded")
     raise SystemExit(0)
 
-sources = "\n".join(d.get("sources", []))
-long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
-                     {"es": "\n\n" + sources + "\n\nVideos: " + CREDITS,
-                      "pt": "\n\n" + sources + "\n\nVídeos: " + CREDITS})
-long_status = publish_status()
-resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
-              loc=long_loc, status=long_status)
-long_go_live = publication_time(long_status)
-print("long planned go-live:", long_go_live.isoformat())
-print("long video uploaded:", resp["id"])
-hist.append(d["topic"])
-json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-if cover:
-    try:
-        yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
-        print("thumbnail OK")
-    except Exception as e:
-        print("thumbnail upload failed:", e)
-        queue_thumb(resp["id"], cover)
+if SHORT_FOR:
+    resp, long_go_live = {"id": SHORT_FOR}, datetime.now(timezone.utc)
 else:
-    print("thumbnail unavailable; YouTube default thumbnail will remain")
+    sources = "\n".join(d.get("sources", []))
+    long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
+                         {"es": "\n\n" + sources + "\n\nVideos: " + CREDITS,
+                          "pt": "\n\n" + sources + "\n\nVídeos: " + CREDITS})
+    long_status = publish_status()
+    resp = upload(yt, long_path, d["title"], desc, d.get("tags", [])[:15],
+                  loc=long_loc, status=long_status)
+    long_go_live = publication_time(long_status)
+    print("long planned go-live:", long_go_live.isoformat())
+    print("long video uploaded:", resp["id"])
+    hist.append(d["topic"])
+    json.dump(hist, open("topics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if cover:
+        try:
+            yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(cover)).execute()
+            print("thumbnail OK")
+        except Exception as e:
+            print("thumbnail upload failed:", e)
+            queue_thumb(resp["id"], cover)
+    else:
+        print("thumbnail unavailable; YouTube default thumbnail will remain")
 
 if sd and sd.get("scenes"):
     try:

@@ -10,6 +10,10 @@ on:
         description: 'انشر الفيديو الطويل فورًا (لتعويض يوم فائت)'
         type: boolean
         default: false
+      short_for:
+        description: 'معرف فيديو طويل ينقصه Short (يصنع الـShort فقط)'
+        type: string
+        default: ''
 concurrency:
   group: daily-video
   cancel-in-progress: false
@@ -48,6 +52,7 @@ jobs:
         if: steps.gate.outputs.skip != 'true'
         env:
           PUBLISH_NOW: ${{ inputs.publish_now }}
+          SHORT_FOR: ${{ inputs.short_for }}
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
           YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
           YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
