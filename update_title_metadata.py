@@ -38,7 +38,7 @@ def update_one(api, video_id, item, localized):
 
     # Preserve each existing translated description; only add a new translated
     # description when the target language does not yet have one.
-    for language in ("en", "es", "fr"):
+    for language in ("en", "es", "pt", "fr"):
         update = localized[language]
         current = dict(localizations.get(language) or {})
         description = current.get("description") or update.get("description") or snippet.get("description", "")
