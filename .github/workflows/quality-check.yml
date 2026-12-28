@@ -6,6 +6,8 @@ on:
       - 'main.py'
       - 'gemini_router.py'
       - 'media_quality.py'
+      - 'source_verification.py'
+      - 'test_source_verification.py'
       - 'production_schedule.py'
       - 'publish.py'
       - 'prompt.txt'
@@ -22,6 +24,8 @@ on:
       - 'main.py'
       - 'gemini_router.py'
       - 'media_quality.py'
+      - 'source_verification.py'
+      - 'test_source_verification.py'
       - 'production_schedule.py'
       - 'publish.py'
       - 'prompt.txt'
@@ -44,6 +48,6 @@ jobs:
         with:
           python-version: '3.11'
       - name: Compile production code
-        run: python -m py_compile main.py media_quality.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_publishing_schedule.py test_gemini_router.py translate.py update_title_metadata.py thumbs.py
+        run: python -m py_compile main.py media_quality.py source_verification.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_source_verification.py test_publishing_schedule.py test_gemini_router.py translate.py update_title_metadata.py thumbs.py
       - name: Run quality-gate tests
-        run: python -m unittest -v test_media_quality test_publishing_schedule test_gemini_router
+        run: python -m unittest -v test_media_quality test_source_verification test_publishing_schedule test_gemini_router
