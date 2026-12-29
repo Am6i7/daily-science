@@ -50,7 +50,7 @@ jobs:
           path: |
             comment_state.json
             .state/gemini_usage.sqlite3
-          key: ${{ github.run_id }}-${{ github.run_attempt }}
+          key: comments-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             comments-state-
 
