@@ -1,7 +1,7 @@
 import atexit
 import shutil
 from media_quality import audit_script, audit_media, audit_thumbnail, write_quality_report, QualityGateError
-from source_verification import verify_source_urls
+from source_verification import verify_source_urls, format_source_records
 from production_schedule import youtube_status, publication_time
 from gemini_router import GeminiRouter
 from datetime import datetime, timedelta, timezone
@@ -1456,10 +1456,10 @@ if not SHORT_FOR:
     if not quality_results[-1]["passed"]:
         raise QualityGateError("Long video quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
     desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
-            + "\n".join(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
+            + format_source_records(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
     desc_en = None
     if d.get("description_en"):
-        desc_en = (d["description_en"] + "\n\n" + "\n".join(d.get("sources", []))
+        desc_en = (d["description_en"] + "\n\n" + format_source_records(d.get("sources", []))
                    + "\n\nVideo clips: " + CREDITS)
 
 
@@ -1625,7 +1625,7 @@ if DRY_RUN:
 if SHORT_FOR:
     resp, long_go_live = {"id": SHORT_FOR}, datetime.now(timezone.utc)
 else:
-    sources = "\n".join(d.get("sources", []))
+    sources = format_source_records(d.get("sources", []))
     long_loc = add_langs(localized(d["title"], desc, d.get("title_en"), desc_en), d["title"], desc, d,
                          {"es": "\n\nFuentes: " + sources + "\n\nVídeos: " + CREDITS,
                           "pt": "\n\nFontes: " + sources + "\n\nClipes de vídeo: " + CREDITS})

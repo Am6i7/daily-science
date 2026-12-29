@@ -100,3 +100,23 @@ def verify_source_urls(sources: object, timeout: int = 12) -> tuple[list[str], l
         except requests.RequestException as exc:
             errors.append(f"تعذّر فتح رابط المصدر {index}: {type(exc).__name__}")
     return errors, checked
+
+
+def format_source_records(sources: object) -> str:
+    """Render structured source citations safely for YouTube descriptions."""
+    if not isinstance(sources, list):
+        return ""
+    rows: list[str] = []
+    for source in sources:
+        if not isinstance(source, dict):
+            continue
+        title = str(source.get("title") or "").strip()
+        url = str(source.get("url") or "").strip()
+        supports = str(source.get("supports") or "").strip()
+        if not title or not url:
+            continue
+        row = f"{title} — {url}"
+        if supports:
+            row += f"\nيدعم: {supports}"
+        rows.append(row)
+    return "\n".join(rows)
