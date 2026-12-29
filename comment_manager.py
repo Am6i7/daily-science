@@ -21,14 +21,14 @@ from gemini_router import GeminiRouter
 
 
 CTA_AR = (
-    "تابعونا بالاشتراك في قناة Daily Science، ولا تنسوا الإعجاب بهذا الفيديو لدعمنا! ❤️",
+    "تابعوني بالاشتراك في قناة Daily Science، ولا تنسوا الإعجاب بهذا الفيديو لدعمي! ❤️",
     "اشتركوا لمتابعة Daily Science، واضغطوا إعجابًا للفيديو إذا أعجبكم المحتوى! ❤️",
-    "تابعوا قناة Daily Science واشتركوا فيها، وادعمونا بالإعجاب بالفيديو! ❤️",
+    "تابعوني عبر الاشتراك في قناة Daily Science، وادعموني بالإعجاب بالفيديو! ❤️",
 )
 CTA_EN = (
-    "Follow Daily Science by subscribing to the channel, and like this video to support us! ❤️",
+    "Follow me by subscribing to Daily Science, and like this video to support the channel! ❤️",
     "Subscribe to follow Daily Science, and leave a like if you enjoyed this video! ❤️",
-    "Follow our Daily Science channel, subscribe for more discoveries, and like this video! ❤️",
+    "Follow me on Daily Science by subscribing, and like this video for more discoveries! ❤️",
 )
 STATE_VERSION = 1
 DEFAULT_MAX_REPLIES = 8
