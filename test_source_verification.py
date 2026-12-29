@@ -64,7 +64,40 @@ class SourceVerificationTests(unittest.TestCase):
         ]
         errors, checked = verify_source_urls(valid_sources())
         self.assertTrue(any("HTTP 404" in item for item in errors))
-        self.assertEqual(len(checked), 1)
+        self.assertEqual(len(checked), 2)
+        self.assertFalse(checked[0]["verified"])
+        self.assertEqual(checked[0]["verificationStatus"], "http_404")
+        self.assertTrue(checked[1]["verified"])
+
+    @patch("source_verification.requests.get")
+    def test_403_retries_with_a_second_browser_identity(self, get):
+        sources = valid_sources()
+        get.side_effect = [
+            Mock(status_code=200, url=sources[0]["url"]),
+            Mock(status_code=403, url=sources[1]["url"]),
+            Mock(status_code=200, url=sources[1]["url"]),
+        ]
+        errors, checked = verify_source_urls(sources)
+        self.assertEqual(errors, [])
+        self.assertTrue(checked[1]["verified"])
+        self.assertEqual([x["status"] for x in checked[1]["attempts"]], [403, 200])
+        self.assertIn("Chrome/", get.call_args_list[1].kwargs["headers"]["User-Agent"])
+        self.assertIn("Firefox/", get.call_args_list[2].kwargs["headers"]["User-Agent"])
+
+    @patch("source_verification.requests.get")
+    def test_persistent_403_remains_blocking_and_records_the_url(self, get):
+        sources = valid_sources()
+        get.side_effect = [
+            Mock(status_code=200, url=sources[0]["url"]),
+            Mock(status_code=403, url=sources[1]["url"]),
+            Mock(status_code=403, url=sources[1]["url"]),
+        ]
+        errors, checked = verify_source_urls(sources)
+        self.assertTrue(any("HTTP 403" in item and sources[1]["url"] in item for item in errors))
+        self.assertEqual(checked[1]["url"], sources[1]["url"])
+        self.assertFalse(checked[1]["verified"])
+        self.assertEqual(checked[1]["verificationStatus"], "http_403")
+        self.assertEqual(len(checked[1]["attempts"]), 2)
 
 
 if __name__ == "__main__":
