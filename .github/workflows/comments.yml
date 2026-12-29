@@ -10,6 +10,11 @@ on:
         type: boolean
         required: true
         default: true
+      max_replies:
+        description: "Maximum replies for this manual run (use 1 for the first live test)"
+        type: number
+        required: true
+        default: 1
 
 concurrency:
   group: youtube-comment-replies
@@ -77,7 +82,7 @@ jobs:
           YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
           COMMENTS_AUTO_REPLY: ${{ vars.COMMENTS_AUTO_REPLY || 'false' }}
           COMMENTS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
-          COMMENTS_MAX_REPLIES_PER_RUN: "8"
+          COMMENTS_MAX_REPLIES_PER_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.max_replies || '8' }}
           COMMENTS_MAX_SCAN: "300"
           COMMENTS_LOOKBACK_DAYS: "30"
           COMMENTS_STATE_PATH: comment_state.json
