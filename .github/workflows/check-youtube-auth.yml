@@ -25,7 +25,7 @@ jobs:
 
       - name: Verify OAuth and read-only YouTube access
         env:
-          YTREFRESH_COMMENTS: \${{ secrets.YTREFRESH_COMMENTS }}
-          YTCLIENTID_COMMENTS: \${{ secrets.YTCLIENTID_COMMENTS }}
-          YTCLIENTSECRET_COMMENTS: \${{ secrets.YTCLIENTSECRET_COMMENTS }}
+          YTREFRESH_COMMENTS: ${{ secrets.YTREFRESH_COMMENTS }}
+          YTCLIENTID_COMMENTS: ${{ secrets.YTCLIENTID_COMMENTS }}
+          YTCLIENTSECRET_COMMENTS: ${{ secrets.YTCLIENTSECRET_COMMENTS }}
         run: python check_youtube_comments_auth.py
