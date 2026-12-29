@@ -345,6 +345,7 @@ def write_report(counts: dict[str, int], mode: str, note: str = "") -> None:
         f"- Mode: {mode}",
         f"- Run time (UTC): {datetime.now(timezone.utc).isoformat()}",
         f"- Scanned: {counts.get('scanned', 0)}",
+        f"- Gemini decisions generated: {counts.get('evaluated', 0)}",
         f"- Drafts generated: {counts.get('drafted', 0)}",
         f"- Replies published: {counts.get('replied', 0)}",
         f"- Skipped: {counts.get('skipped', 0)}",
@@ -370,7 +371,7 @@ def run() -> int:
 
     state_path = Path(os.environ.get("COMMENTS_STATE_PATH", "comment_state.json"))
     state = load_state(state_path)
-    counts = {key: 0 for key in ("scanned", "drafted", "replied", "skipped", "review", "already_done", "errors")}
+    counts = {key: 0 for key in ("scanned", "evaluated", "drafted", "replied", "skipped", "review", "already_done", "errors")}
     auto_reply = truthy(os.environ.get("COMMENTS_AUTO_REPLY"))
     dry_run = truthy(os.environ.get("COMMENTS_DRY_RUN")) or not auto_reply
     mode = "DRY RUN (no public replies will be posted)" if dry_run else "AUTO REPLY"
@@ -400,7 +401,8 @@ def run() -> int:
         )
 
         for thread in threads:
-            if not dry_run and counts["replied"] >= max_replies:
+            # Bound Gemini calls in both preview and publish modes.
+            if counts["evaluated"] >= max_replies:
                 break
             snippet = thread.get("snippet", {})
             top = snippet.get("topLevelComment", {})
@@ -436,6 +438,7 @@ def run() -> int:
                     video_context.get("title", ""),
                     video_context.get("description", ""),
                 )
+                counts["evaluated"] += 1
             except Exception as error:
                 counts["errors"] += 1
                 print(f"Draft generation failed for a comment (id hidden): {type(error).__name__}: {str(error)[:180]}")
