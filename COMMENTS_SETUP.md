@@ -42,6 +42,21 @@ An upload-only or read-only refresh token is not enough to publish replies. The 
 will stop and report the required scope if YouTube rejects a write for insufficient
 permissions.
 
+IMPORTANT SECURITY NOTE: youtube.force-ssl is broader than comment replies. Google
+documents that it can see, edit, and permanently delete YouTube videos, ratings,
+comments, and captions. The code added here only calls the comment-reading and
+comment-reply methods, but anyone who obtains the refresh token may have the broader
+scope granted to that app. Keep it only in GitHub Actions Secrets and never put it in
+the repository, workflow logs, or chat.
+
+For an External OAuth app in Testing status, Google limits the test-user list and
+authorizations (including offline refresh tokens) expire after 7 days. For an
+automation intended to keep running, inspect Google Auth Platform → Audience and
+Publishing status. Moving the app to Production avoids the Testing seven-day expiry,
+but Google may require the app verification steps that apply to the scope and project.
+The Cloud Console itself must be checked by the project owner; this repository cannot
+read that private project configuration.
+
 To create a dedicated refresh token, use a Desktop app OAuth client belonging to
 the same Google Cloud project where the YouTube Data API v3 is enabled. On a trusted
 local computer with Python and this repository available, set the matching OAuth client
