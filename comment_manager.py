@@ -21,14 +21,14 @@ from gemini_router import GeminiRouter
 
 
 CTA_AR = (
-    "ولا تنسَ الإعجاب بالفيديو والاشتراك في قناة Daily Science لمزيد من الاكتشافات العلمية! ❤️",
-    "إن أفادتك المعلومة، ادعمنا بالإعجاب بالفيديو والاشتراك في Daily Science لمتابعة المزيد من العلوم. ❤️",
-    "لا تنسَ دعم Daily Science بالإعجاب بالفيديو والاشتراك في القناة لتصلك اكتشافات علمية جديدة! ❤️",
+    "تابعونا بالاشتراك في قناة Daily Science، ولا تنسوا الإعجاب بهذا الفيديو لدعمنا! ❤️",
+    "اشتركوا لمتابعة Daily Science، واضغطوا إعجابًا للفيديو إذا أعجبكم المحتوى! ❤️",
+    "تابعوا قناة Daily Science واشتركوا فيها، وادعمونا بالإعجاب بالفيديو! ❤️",
 )
 CTA_EN = (
-    "If you found this helpful, please like the video and subscribe to Daily Science for more science discoveries! ❤️",
-    "Please support Daily Science with a like and subscribe for more science explanations! ❤️",
-    "Enjoyed the explanation? Like the video and subscribe to Daily Science for more discoveries! ❤️",
+    "Follow Daily Science by subscribing to the channel, and like this video to support us! ❤️",
+    "Subscribe to follow Daily Science, and leave a like if you enjoyed this video! ❤️",
+    "Follow our Daily Science channel, subscribe for more discoveries, and like this video! ❤️",
 )
 STATE_VERSION = 1
 DEFAULT_MAX_REPLIES = 8
@@ -193,12 +193,15 @@ def append_call_to_action(answer: str, seed: str = "") -> str:
         return answer
     if _is_arabic(answer):
         already = (
-            re.search(r"(?:لا\s*تنس|لا\s*تنسَ|لا\s*تنسى).{0,100}(?:إعجاب|الاعجاب|الإعجاب).{0,100}(?:اشتراك|الاشتراك)", answer, re.S)
-            or re.search(r"(?:الإعجاب|الاعجاب).{0,100}(?:الاشتراك|اشترك)", answer, re.S)
+            re.search(r"(?:تابع|تابعوا|تابعونا|اشترك|الاشتراك).{0,140}(?:إعجاب|الاعجاب|الإعجاب)", answer, re.S)
+            or re.search(r"(?:إعجاب|الاعجاب|الإعجاب).{0,140}(?:تابع|تابعوا|تابعونا|اشترك|الاشتراك)", answer, re.S)
         )
         choices = CTA_AR
     else:
-        already = re.search(r"\blike\b.{0,120}\bsubscribe\b|\bsubscribe\b.{0,120}\blike\b", answer, re.I | re.S)
+        already = (
+            re.search(r"\b(?:follow|subscribe)\b.{0,140}\blike\b", answer, re.I | re.S)
+            or re.search(r"\blike\b.{0,140}\b(?:follow|subscribe)\b", answer, re.I | re.S)
+        )
         choices = CTA_EN
     if already:
         return answer
