@@ -1,0 +1,104 @@
+name: YouTube comment replies
+
+on:
+  schedule:
+    - cron: '23 */6 * * *' # Four checks per day; the job runs in UTC.
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview mode (do not publish replies)"
+        type: boolean
+        required: true
+        default: true
+
+concurrency:
+  group: youtube-comment-replies
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  comments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Prepare persistent state directory
+        run: |
+          mkdir -p .state
+          touch .state/gemini_usage.sqlite3
+
+      - name: Restore comment deduplication and Gemini usage state
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            comment_state.json
+            .state/gemini_usage.sqlite3
+          key: comments-state-\${{ github.run_id }}-\${{ github.run_attempt }}
+          restore-keys: |
+            comments-state-
+
+      - name: Validate Python files
+        run: |
+          python -m py_compile comment_manager.py gemini_router.py test_comment_manager.py
+          python -m unittest -v test_comment_manager
+
+      - name: Scan comments and draft or publish replies
+        env:
+          GEMINIAPIKEY: \${{ secrets.GEMINIAPIKEY }}
+          GEMINIMODEL: \${{ vars.GEMINIMODEL }}
+          GEMINI_USAGE_DB: .state/gemini_usage.sqlite3
+          YTREFRESH_COMMENTS: \${{ secrets.YTREFRESH_COMMENTS }}
+          YTCLIENTID_COMMENTS: \${{ secrets.YTCLIENTID_COMMENTS }}
+          YTCLIENTSECRET_COMMENTS: \${{ secrets.YTCLIENTSECRET_COMMENTS }}
+          YTREFRESH_EDIT: \${{ secrets.YTREFRESH_EDIT }}
+          YTCLIENTID_EDIT: \${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: \${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH: \${{ secrets.YTREFRESH }}
+          YTCLIENTID: \${{ secrets.YTCLIENTID }}
+          YTCLIENTSECRET: \${{ secrets.YTCLIENTSECRET }}
+          COMMENTS_AUTO_REPLY: \${{ vars.COMMENTS_AUTO_REPLY || 'false' }}
+          COMMENTS_DRY_RUN: \${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+          COMMENTS_MAX_REPLIES_PER_RUN: "8"
+          COMMENTS_MAX_SCAN: "300"
+          COMMENTS_LOOKBACK_DAYS: "30"
+          COMMENTS_STATE_PATH: comment_state.json
+        run: python comment_manager.py
+
+      - name: Add comment report to workflow summary
+        if: always()
+        run: |
+          if [ -f comments_report.md ]; then
+            cat comments_report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The comment manager did not create a report." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f gemini_usage_report.json ]; then
+            echo -e "\n## Gemini usage accounting\n" >> "$GITHUB_STEP_SUMMARY"
+            cat gemini_usage_report.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save comment deduplication and Gemini usage state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            comment_state.json
+            .state/gemini_usage.sqlite3
+          key: comments-state-\${{ github.run_id }}-\${{ github.run_attempt }}
