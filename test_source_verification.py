@@ -23,7 +23,7 @@ class SourceVerificationTests(unittest.TestCase):
 
     def test_structured_sources_render_as_readable_description_text(self):
         rendered = format_source_records(valid_sources())
-        self.assertIn("Smithsonian Ocean — https://ocean.si.edu", rendered)
+        self.assertIn("Smithsonian Ocean — Octopuses — https://ocean.si.edu/ocean-life/invertebrates/octopuses", rendered)
         self.assertIn("يدعم:", rendered)
         self.assertIn("Britannica", rendered)
 
