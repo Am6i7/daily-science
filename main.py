@@ -187,9 +187,18 @@ def ask_json(contents, first, parse, label, rounds=2):
     return None, None
 
 
-def write_script():
-    """سيناريو جديد غير مكرر."""
+def write_script(avoid_source_urls=None):
+    """سيناريو جديد غير مكرر، مع استبعاد روابط المصادر التي حجبها الناشر."""
     prompt = PROMPT
+    if avoid_source_urls:
+        blocked = "\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
+        prompt += (
+            "\n\n## روابط مصادر غير قابلة للتحقق في المحاولات السابقة\n"
+            "لا تستخدم الروابط التالية، ولا تعاود استخدام الصفحة نفسها مع معاملات تتبع مختلفة. "
+            "استبدلها بصفحات مباشرة مفتوحة الوصول من ناشرين علميين موثوقين، "
+            "وتأكد من أن كل مصدر يدعم الادعاء المحدد. لا تضع الصفحة الرئيسية بدل المقال العلمي:\n"
+            + blocked
+        )
     for attempt in range(3):
         x, name = ask_json(prompt, cands[0], check, "script", rounds=4)
         if x is None:
@@ -308,8 +317,9 @@ def grow_short(x, model):
     return x
 
 
+unavailable_source_urls = set()
 for draft_no in range(3):
-    draft, m = write_script()
+    draft, m = write_script(unavailable_source_urls)
     d = grow_short(repair(review(draft, m), m), m)
     result = audit_script(d, expected_format=EXPECTED_FORMAT)
 
@@ -318,6 +328,9 @@ for draft_no in range(3):
         source_errors, checked_sources = verify_source_urls(d.get("sources"))
         result["sourceVerification"] = checked_sources
         if source_errors:
+            for source_check in checked_sources:
+                if source_check.get("verified") is False and source_check.get("url"):
+                    unavailable_source_urls.add(str(source_check["url"]))
             result["errors"].extend(source_errors)
             result["passed"] = False
 
