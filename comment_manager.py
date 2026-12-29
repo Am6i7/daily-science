@@ -14,11 +14,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from google import genai
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
-
 from gemini_router import GeminiRouter
 
 
@@ -188,7 +183,9 @@ def generate_decision(router: GeminiRouter, comment_text: str, video_title: str,
     return parse_model_decision(getattr(response, "text", "") or "")
 
 
-def _credentials_from_environment() -> Credentials:
+def _credentials_from_environment():
+    from google.oauth2.credentials import Credentials
+
     refresh = (
         os.environ.get("YTREFRESH_COMMENTS")
         or os.environ.get("YTREFRESH_EDIT")
@@ -220,6 +217,8 @@ def _credentials_from_environment() -> Credentials:
 
 
 def youtube_service():
+    from googleapiclient.discovery import build
+
     return build("youtube", "v3", credentials=_credentials_from_environment(), cache_discovery=False)
 
 
@@ -364,6 +363,11 @@ def write_report(counts: dict[str, int], mode: str, note: str = "") -> None:
 
 
 def run() -> int:
+    # Keep Google SDK imports inside the runtime entry point so pure unit tests
+    # can run in the lightweight quality-check job without installing API SDKs.
+    from google import genai
+    from googleapiclient.errors import HttpError
+
     state_path = Path(os.environ.get("COMMENTS_STATE_PATH", "comment_state.json"))
     state = load_state(state_path)
     counts = {key: 0 for key in ("scanned", "drafted", "replied", "skipped", "review", "already_done", "errors")}
@@ -396,6 +400,8 @@ def run() -> int:
         )
 
         for thread in threads:
+            if not dry_run and counts["replied"] >= max_replies:
+                break
             snippet = thread.get("snippet", {})
             top = snippet.get("topLevelComment", {})
             comment_snippet = top.get("snippet", {})
