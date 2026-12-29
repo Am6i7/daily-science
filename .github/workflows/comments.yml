@@ -20,6 +20,7 @@ permissions:
 
 jobs:
   comments:
+    if: vars.COMMENTS_AUTO_REPLY == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -58,10 +59,6 @@ jobs:
         run: |
           python -m py_compile comment_manager.py gemini_router.py test_comment_manager.py
           python -m unittest -v test_comment_manager
-
-      - name: Wait until automatic replies are enabled
-        if: github.event_name == 'schedule' && vars.COMMENTS_AUTO_REPLY != 'true'
-        run: echo "Scheduled comment replies are disabled. Set COMMENTS_AUTO_REPLY=true after OAuth is ready."
 
       - name: Scan comments and draft or publish replies
         if: vars.COMMENTS_AUTO_REPLY == 'true' || github.event_name == 'workflow_dispatch'
