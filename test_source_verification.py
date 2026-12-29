@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from source_verification import validate_source_records, verify_source_urls, format_source_records
+from source_verification import validate_source_records, verify_source_urls, format_source_records, repair_sources
 
 
 def valid_sources():
@@ -20,6 +20,24 @@ def valid_sources():
 
 
 class SourceVerificationTests(unittest.TestCase):
+
+    @patch("source_verification.requests.get")
+    def test_repair_replaces_only_blocked_source(self, get):
+        def fake(url, **_):
+            return Mock(status_code=403 if "britannica" in url else 200, url=url)
+        get.side_effect = fake
+        good, bad = valid_sources()
+        new = {**bad, "url": "https://science.nasa.gov/earth/facts/"}
+        blocked = set()
+        sources, checked = repair_sources([good, bad], lambda kept, b: [new], blocked)
+        self.assertEqual([s["url"] for s in sources], [good["url"], new["url"]])
+        self.assertEqual(blocked, {bad["url"]})
+        self.assertTrue(all(c["verified"] for c in checked))
+
+    @patch("source_verification.requests.get")
+    def test_repair_gives_up_when_nothing_opens(self, get):
+        get.return_value = Mock(status_code=403, url="https://ocean.si.edu/x")
+        self.assertIsNone(repair_sources(valid_sources(), lambda kept, b: [], set()))
 
     def test_structured_sources_render_as_readable_description_text(self):
         rendered = format_source_records(valid_sources())

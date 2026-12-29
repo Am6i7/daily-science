@@ -19,6 +19,20 @@ TRUSTED_SOURCE_DOMAINS = (
 )
 
 
+USER_AGENTS = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:128.0) "
+    "Gecko/20100101 Firefox/128.0",
+)
+COMMON_HEADERS = {
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9,ar;q=0.7",
+    "Cache-Control": "no-cache",
+    "Upgrade-Insecure-Requests": "1",
+}
+
+
 def trusted_source_domain(hostname: str) -> str | None:
     host = (hostname or "").lower().rstrip(".")
     for domain in TRUSTED_SOURCE_DOMAINS:
@@ -76,103 +90,120 @@ def verify_source_urls(sources: object, timeout: int = 12) -> tuple[list[str], l
     if errors:
         return errors, checked
 
-    user_agents = (
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:128.0) "
-        "Gecko/20100101 Firefox/128.0",
-    )
-    common_headers = {
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9,ar;q=0.7",
-        "Cache-Control": "no-cache",
-        "Upgrade-Insecure-Requests": "1",
-    }
-
     for index, source in enumerate(sources, 1):
-        url = str(source["url"]).strip()
-        original = urlparse(url)
-        original_domain = trusted_source_domain(original.hostname or "")
-        attempts: list[dict[str, object]] = []
-        response = None
-        request_error: requests.RequestException | None = None
-
-        for user_agent in user_agents:
-            headers = {**common_headers, "User-Agent": user_agent}
-            try:
-                response = requests.get(
-                    url,
-                    headers=headers,
-                    timeout=timeout,
-                    allow_redirects=True,
-                )
-                status_attempt = int(getattr(response, "status_code", 0) or 0)
-                attempts.append({
-                    "status": status_attempt,
-                    "userAgent": "Chrome" if "Chrome/" in user_agent else "Firefox",
-                })
-                if status_attempt != 403:
-                    break
-            except requests.RequestException as exc:
-                request_error = exc
-                attempts.append({
-                    "status": None,
-                    "error": type(exc).__name__,
-                    "userAgent": "Chrome" if "Chrome/" in user_agent else "Firefox",
-                })
-
-        if response is None:
-            message = type(request_error).__name__ if request_error else "RequestError"
-            checked.append({
-                "title": str(source["title"]),
-                "url": url,
-                "finalUrl": url,
-                "status": None,
-                "trustedDomain": original_domain,
-                "verified": False,
-                "verificationStatus": "request_error",
-                "attempts": attempts,
-            })
-            errors.append(f"تعذّر فتح المصدر {index} ({url}): {message}")
-            continue
-
-        final_url = str(getattr(response, "url", url) or url)
-        final = urlparse(final_url)
-        final_domain = trusted_source_domain(final.hostname or "")
-        status = int(getattr(response, "status_code", 0) or 0)
-
-        record: dict[str, object] = {
-            "title": str(source["title"]),
-            "url": url,
-            "finalUrl": final_url,
-            "status": status,
-            "trustedDomain": original_domain,
-            "verified": False,
-            "attempts": attempts,
-        }
-
-        if final_domain != original_domain:
-            record["verificationStatus"] = "untrusted_redirect"
-            checked.append(record)
-            errors.append(
-                f"المصدر {index} ({url}) أعاد التوجيه إلى نطاق غير متوقع أو غير معتمد: {final_url}"
-            )
-            continue
-
-        if not 200 <= status < 300:
-            record["verificationStatus"] = f"http_{status}"
-            checked.append(record)
-            errors.append(
-                f"تعذّر التحقق من المصدر {index} ({url}): HTTP {status} "
-                f"بعد {len(attempts)} محاولة"
-            )
-            continue
-
-        record["verified"] = True
-        record["verificationStatus"] = "verified"
+        error, record = _check_url(index, source, timeout)
         checked.append(record)
+        if error:
+            errors.append(error)
 
     return errors, checked
+def repair_sources(sources, ask, blocked: set[str], rounds: int = 4):
+    """استبدال المصادر المتعذّر فتحها فقط، دون إعادة كتابة السيناريو.
+
+    تُبقى المصادر التي تحققنا منها، ويُطلب بدائل للباقي عبر ask(kept, blocked).
+    يعيد (المصادر، نتائج الفحص) عند النجاح، وإلا None. تُضاف الروابط الفاشلة إلى blocked.
+    """
+    kept: dict[str, dict] = {}
+    records: dict[str, dict] = {}
+    batch = sources if isinstance(sources, list) else []
+    for round_no in range(rounds + 1):
+        for source in batch:
+            if not isinstance(source, dict):
+                continue
+            url = str(source.get("url") or "").strip()
+            if not url or url in blocked or url in kept or len(kept) >= 4:
+                continue
+            if len(str(source.get("supports") or "").split()) < 6 or not str(source.get("title") or "").strip():
+                continue
+            parsed = urlparse(url)
+            if parsed.scheme != "https" or not trusted_source_domain(parsed.hostname or ""):
+                continue
+            error, record = _check_url(len(kept) + 1, source, 12)
+            if not error:
+                kept[url], records[url] = source, record
+            else:
+                blocked.add(url)
+        if not validate_source_records(list(kept.values())):
+            return list(kept.values()), list(records.values())
+        if round_no < rounds:
+            batch = ask(list(kept.values()), sorted(blocked)) or []
+    return None
+
+
+def _check_url(index, source, timeout):
+    """فحص رابط واحد: يعيد (رسالة الخطأ أو None، سجل الفحص)."""
+    attempts: list[dict[str, object]] = []
+    url = str(source["url"]).strip()
+    original_domain = trusted_source_domain(urlparse(url).hostname or "")
+    response = None
+    request_error: requests.RequestException | None = None
+
+    for user_agent in USER_AGENTS:
+        headers = {**COMMON_HEADERS, "User-Agent": user_agent}
+        try:
+            response = requests.get(
+                url,
+                headers=headers,
+                timeout=timeout,
+                allow_redirects=True,
+            )
+            status_attempt = int(getattr(response, "status_code", 0) or 0)
+            attempts.append({
+                "status": status_attempt,
+                "userAgent": "Chrome" if "Chrome/" in user_agent else "Firefox",
+            })
+            if status_attempt != 403:
+                break
+        except requests.RequestException as exc:
+            request_error = exc
+            attempts.append({
+                "status": None,
+                "error": type(exc).__name__,
+                "userAgent": "Chrome" if "Chrome/" in user_agent else "Firefox",
+            })
+
+    if response is None:
+        message = type(request_error).__name__ if request_error else "RequestError"
+        record = {
+            "title": str(source["title"]),
+            "url": url,
+            "finalUrl": url,
+            "status": None,
+            "trustedDomain": original_domain,
+            "verified": False,
+            "verificationStatus": "request_error",
+            "attempts": attempts,
+        }
+        return f"تعذّر فتح المصدر {index} ({url}): {message}", record
+
+    final_url = str(getattr(response, "url", url) or url)
+    final = urlparse(final_url)
+    final_domain = trusted_source_domain(final.hostname or "")
+    status = int(getattr(response, "status_code", 0) or 0)
+
+    record: dict[str, object] = {
+        "title": str(source["title"]),
+        "url": url,
+        "finalUrl": final_url,
+        "status": status,
+        "trustedDomain": original_domain,
+        "verified": False,
+        "attempts": attempts,
+    }
+
+    if final_domain != original_domain:
+        record["verificationStatus"] = "untrusted_redirect"
+        return f"المصدر {index} ({url}) أعاد التوجيه إلى نطاق غير متوقع أو غير معتمد: {final_url}", record
+
+    if not 200 <= status < 300:
+        record["verificationStatus"] = f"http_{status}"
+        return f"تعذّر التحقق من المصدر {index} ({url}): HTTP {status} بعد {len(attempts)} محاولة", record
+
+    record["verified"] = True
+    record["verificationStatus"] = "verified"
+    return None, record
+
+
 def format_source_records(sources: object) -> str:
     """Render structured source citations safely for YouTube descriptions."""
     if not isinstance(sources, list):

@@ -1,7 +1,7 @@
 import atexit
 import shutil
 from media_quality import audit_script, audit_media, audit_thumbnail, write_quality_report, QualityGateError
-from source_verification import verify_source_urls, format_source_records
+from source_verification import verify_source_urls, format_source_records, repair_sources
 from production_schedule import youtube_status, publication_time
 from gemini_router import GeminiRouter
 from datetime import datetime, timedelta, timezone
@@ -187,9 +187,14 @@ def ask_json(contents, first, parse, label, rounds=2):
     return None, None
 
 
+OPEN_SOURCES = ("فضّل الصفحات التي تسمح بالفتح الآلي: nasa.gov و noaa.gov و usgs.gov و nih.gov "
+                "و esa.int و si.edu. وتجنّب nature.com و science.org و sciencedirect.com و pnas.org و britannica.com "
+                "لأنها كثيرًا ما تحجب الفحص الآلي.")
+
+
 def write_script(avoid_source_urls=None):
     """سيناريو جديد غير مكرر، مع استبعاد روابط المصادر التي حجبها الناشر."""
-    prompt = PROMPT
+    prompt = PROMPT + "\n\n" + OPEN_SOURCES
     if avoid_source_urls:
         blocked = "\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
         prompt += (
@@ -332,6 +337,21 @@ def grow_short(x, model):
     return x
 
 
+def new_sources(x, model):
+    """يعيد دالة تطلب من النموذج مراجع بديلة للسيناريو نفسه."""
+    def ask(kept, blocked):
+        text = " ".join(str(s.get("narration", "")) for s in x.get("scenes", []))
+        q = ("اقترح 4 مراجع علمية تدعم ادعاءات هذا السرد. " + OPEN_SOURCES
+             + " لكل مرجع: title و url (رابط HTTPS مباشر لصفحة تعرف يقينًا أنها موجودة) و supports "
+               "(جملة عربية من 6 كلمات على الأقل تحدد الادعاء المدعوم فعلًا في الصفحة). "
+             + "\nروابط فشلت فلا تكررها:\n" + "\n".join(blocked)
+             + "\nمراجع مقبولة (اقترح من نطاق مختلف عنها):\n" + "\n".join(s["url"] for s in kept)
+             + '\nأخرج JSON فقط: {"sources": [{"title": "", "url": "", "supports": ""}]}\nالسرد: ' + text)
+        found, _ = ask_json(q, model, lambda data: list(data["sources"]), "new sources", rounds=2)
+        return found
+    return ask
+
+
 unavailable_source_urls = set()
 for draft_no in range(3):
     draft, m = write_script(unavailable_source_urls)
@@ -360,11 +380,17 @@ for draft_no in range(3):
     # لا نتحقق من الشبكة إلا بعد اجتياز البنية والمحتوى كل الشروط المحلية.
     if result["passed"]:
         source_errors, checked_sources = verify_source_urls(d.get("sources"))
+        if source_errors:
+            unavailable_source_urls.update(
+                str(c["url"]) for c in checked_sources if c.get("verified") is False and c.get("url")
+            )
+            print("replacing unreachable sources:", "; ".join(source_errors)[:400])
+            fixed = repair_sources(d.get("sources"), new_sources(d, m), unavailable_source_urls)
+            if fixed:
+                d["sources"], checked_sources = fixed
+                source_errors = []
         result["sourceVerification"] = checked_sources
         if source_errors:
-            for source_check in checked_sources:
-                if source_check.get("verified") is False and source_check.get("url"):
-                    unavailable_source_urls.add(str(source_check["url"]))
             result["errors"].extend(source_errors)
             result["passed"] = False
 
