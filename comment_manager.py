@@ -390,6 +390,7 @@ def write_report(counts: dict[str, int], mode: str, note: str = "") -> None:
         f"- Run time (UTC): {datetime.now(timezone.utc).isoformat()}",
         f"- Threads scanned: {counts.get('threads_scanned', 0)}",
         f"- Comments scanned (top-level + replies): {counts.get('scanned', 0)}",
+        f"- Gemini requests attempted: {counts.get('attempted', 0)}",
         f"- Gemini decisions generated: {counts.get('evaluated', 0)}",
         f"- Drafts generated: {counts.get('drafted', 0)}",
         f"- Replies published: {counts.get('replied', 0)}",
@@ -417,7 +418,7 @@ def run() -> int:
     state_path = Path(os.environ.get("COMMENTS_STATE_PATH", "comment_state.json"))
     state = load_state(state_path)
     count_keys = (
-        "threads_scanned", "scanned", "evaluated", "drafted", "replied",
+        "threads_scanned", "scanned", "attempted", "evaluated", "drafted", "replied",
         "owner_comments", "unverified_authors", "skipped", "review", "already_done", "errors",
     )
     counts = {key: 0 for key in count_keys}
@@ -472,12 +473,16 @@ def run() -> int:
         )
 
         for comment, parent_id, video_id, is_reply, root_comment in candidates:
-            if counts["evaluated"] >= max_replies:
+            if counts["attempted"] >= max_replies:
                 break
             comment_id = str(comment.get("id", ""))
             snippet = comment.get("snippet", {})
             comment_text = (snippet.get("textOriginal") or snippet.get("textDisplay") or "").strip()
-            if not comment_id or not comment_text:
+            if not comment_id:
+                counts["skipped"] += 1
+                continue
+            if not comment_text:
+                mark_state(state, comment_id, "empty_comment")
                 counts["skipped"] += 1
                 continue
             digest = comment_digest(comment_id)
@@ -498,10 +503,12 @@ def run() -> int:
                 counts["review"] += 1
                 continue
             if _is_too_old(comment, lookback_days):
+                mark_state(state, comment_id, "older_than_lookback")
                 counts["skipped"] += 1
                 continue
 
             video_context = contexts.get(video_id, {})
+            counts["attempted"] += 1
             try:
                 decision = generate_decision(
                     router,
