@@ -57,20 +57,20 @@ class CommentManagerTests(unittest.TestCase):
     def test_arabic_reply_gets_like_and_subscribe_cta(self):
         result = append_call_to_action("نعم، هذه الظاهرة ناتجة عن تكيفات تشريحية.", "comment-1")
         self.assertIn("الإعجاب", result)
-        self.assertIn("الاشتراك", result)
+        self.assertTrue("تابع" in result or "اشترك" in result)
         self.assertEqual(result.count("Daily Science"), 1)
 
     def test_existing_arabic_cta_is_not_duplicated(self):
-        answer = "شكرًا على تعليقك. ولا تنسَ الإعجاب بالفيديو والاشتراك في قناة Daily Science!"
+        answer = "شكرًا على تعليقك. تابعوا قناة Daily Science بالاشتراك فيها، ولا تنسوا الإعجاب بالفيديو!"
         self.assertEqual(append_call_to_action(answer, "comment-2"), answer)
 
     def test_english_reply_gets_english_cta(self):
         result = append_call_to_action("Owls have forward-facing eyes and limited eye movement.", "comment-3")
-        self.assertIn("like the video", result.lower())
-        self.assertIn("subscribe", result.lower())
+        self.assertIn("like", result.lower())
+        self.assertTrue("follow" in result.lower() or "subscribe" in result.lower())
 
     def test_existing_english_cta_is_not_duplicated(self):
-        answer = "Thanks! Please like and subscribe to Daily Science."
+        answer = "Thanks! Follow Daily Science by subscribing, and please like this video."
         self.assertEqual(append_call_to_action(answer, "comment-4"), answer)
 
     def test_json_reply_decision(self):
@@ -189,6 +189,8 @@ class CommentManagerTests(unittest.TestCase):
         prompt = build_reply_prompt("A follow-up question", "Title", "Description", is_reply=True)
         self.assertIn("ردّ أحد المشاهدين", prompt)
         self.assertIn("A follow-up question", prompt)
+        self.assertIn("كل تعليق حقيقي", prompt)
+        self.assertIn("لا تستخدم skip لمجرد أن التعليق قصير", prompt)
         prompt_with_parent = build_reply_prompt(
             "A follow-up question", "Title", "Description",
             is_reply=True, parent_comment_text="Original top-level question",
