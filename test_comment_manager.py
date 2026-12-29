@@ -5,9 +5,9 @@ from pathlib import Path
 from comment_manager import (
     append_call_to_action,
     build_reply_prompt,
+    comment_author_status,
     comment_digest,
     fetch_all_thread_replies,
-    is_owner_comment,
     load_state,
     mark_state,
     parse_model_decision,
@@ -94,10 +94,10 @@ class CommentManagerTests(unittest.TestCase):
         self.assertEqual(len(first), 64)
 
     def test_channel_owner_comment_is_detected(self):
-        self.assertTrue(is_owner_comment(make_comment("c1", "daily-science"), "daily-science"))
-        self.assertFalse(is_owner_comment(make_comment("c2", "viewer"), "daily-science"))
-        # Missing author channel ID is not assumed to be the owner.
-        self.assertFalse(is_owner_comment({"snippet": {}}, "daily-science"))
+        self.assertEqual(comment_author_status(make_comment("c1", "daily-science"), "daily-science"), "owner")
+        self.assertEqual(comment_author_status(make_comment("c2", "viewer"), "daily-science"), "viewer")
+        # Unknown authors are held for review instead of receiving an automatic reply.
+        self.assertEqual(comment_author_status({"snippet": {}}, "daily-science"), "unknown")
 
     def test_embedded_replies_are_used_without_extra_api_call(self):
         replies = [make_comment("r1", "viewer-1")]
@@ -140,14 +140,14 @@ class CommentManagerTests(unittest.TestCase):
             "replies": {"comments": [own_reply, viewer_reply]},
         }
         candidates = thread_comment_candidates(FakeYouTube({}), thread)
-        self.assertEqual([(comment["id"], parent) for comment, parent in candidates], [
-            ("root", "root"),
-            ("r-own", "root"),
-            ("r-viewer", "root"),
+        self.assertEqual([(comment["id"], parent, root["id"]) for comment, parent, root in candidates], [
+            ("root", "root", "root"),
+            ("r-own", "root", "root"),
+            ("r-viewer", "root", "root"),
         ])
         # The caller filters channel-owned comments but still sees the viewer's new reply.
-        self.assertTrue(is_owner_comment(candidates[1][0], "daily-science"))
-        self.assertFalse(is_owner_comment(candidates[2][0], "daily-science"))
+        self.assertEqual(comment_author_status(candidates[1][0], "daily-science"), "owner")
+        self.assertEqual(comment_author_status(candidates[2][0], "daily-science"), "viewer")
 
     def test_a_prior_channel_reply_does_not_hide_new_viewer_replies(self):
         root = make_comment("root", "viewer-root")
@@ -163,8 +163,8 @@ class CommentManagerTests(unittest.TestCase):
         }
         candidates = thread_comment_candidates(FakeYouTube({}), thread)
         viewer_ids = [
-            comment["id"] for comment, _parent in candidates
-            if not is_owner_comment(comment, "daily-science")
+            comment["id"] for comment, _parent, _root in candidates
+            if comment_author_status(comment, "daily-science") == "viewer"
         ]
         self.assertEqual(viewer_ids, ["root", "new-viewer-reply"])
 
@@ -189,6 +189,11 @@ class CommentManagerTests(unittest.TestCase):
         prompt = build_reply_prompt("A follow-up question", "Title", "Description", is_reply=True)
         self.assertIn("ردّ أحد المشاهدين", prompt)
         self.assertIn("A follow-up question", prompt)
+        prompt_with_parent = build_reply_prompt(
+            "A follow-up question", "Title", "Description",
+            is_reply=True, parent_comment_text="Original top-level question",
+        )
+        self.assertIn("Original top-level question", prompt_with_parent)
 
 
 if __name__ == "__main__":
