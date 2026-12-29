@@ -244,10 +244,10 @@ def review(draft, model, avoid_source_urls=None):
 
     review_prompt = REVIEW
     if avoid_source_urls:
-        blocked = "\\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
+        blocked = "\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
         review_prompt += (
-            "\\n10. لا تعاود استخدام أي رابط مصدر سبق أن حُجب أو تعذّر التحقق منه. "
-            "استبدله بصفحة علمية مباشرة مفتوحة الوصول تدعم الادعاء نفسه:\\n"
+            "\n10. لا تعاود استخدام أي رابط مصدر سبق أن حُجب أو تعذّر التحقق منه. "
+            "استبدله بصفحة علمية مباشرة مفتوحة الوصول تدعم الادعاء نفسه:\n"
             + blocked
         )
     new, name = ask_json(review_prompt + json.dumps(draft, ensure_ascii=False), model, parse, "review", rounds=3)
@@ -280,10 +280,10 @@ def repair(draft, model, avoid_source_urls=None):
                  "لا حشوًا ولا تكرارًا. أبقِ التشكيل الكامل وكل الحقول. أخرج JSON فقط بالشكل نفسه.\n\n"
                + json.dumps(best, ensure_ascii=False))
         if avoid_source_urls:
-            blocked = "\\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
+            blocked = "\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
             ask += (
-                "\\nلا تستخدم روابط المصادر التالية مجددًا؛ استبدلها بروابط مباشرة مفتوحة الوصول "
-                "من ناشرين علميين موثوقين تدعم الادعاءات نفسها:\\n"
+                "\nلا تستخدم روابط المصادر التالية مجددًا؛ استبدلها بروابط مباشرة مفتوحة الوصول "
+                "من ناشرين علميين موثوقين تدعم الادعاءات نفسها:\n"
                 + blocked
             )
         new, _ = ask_json(ask, model, check, "script repair", rounds=2)
