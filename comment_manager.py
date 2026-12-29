@@ -137,7 +137,7 @@ def append_call_to_action(answer: str, seed: str = "") -> str:
         )
         choices = CTA_AR
     else:
-        already = re.search(r"\b(?:like|subscribe)\b.*\b(?:like|subscribe)\b|\b(?:like|subscribe)\b", answer, re.I | re.S)
+        already = re.search(r"\blike\b.{0,120}\bsubscribe\b|\bsubscribe\b.{0,120}\blike\b", answer, re.I | re.S)
         choices = CTA_EN
     if already:
         return answer
