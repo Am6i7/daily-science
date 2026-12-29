@@ -50,7 +50,7 @@ jobs:
           path: |
             comment_state.json
             .state/gemini_usage.sqlite3
-          key: comments-state-${ github.run_id }-${ github.run_attempt }
+          key: ${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             comments-state-
 
@@ -61,20 +61,20 @@ jobs:
 
       - name: Scan comments and draft or publish replies
         env:
-          GEMINIAPIKEY: ${ secrets.GEMINIAPIKEY }
-          GEMINIMODEL: ${ vars.GEMINIMODEL }
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+          GEMINIMODEL: ${{ vars.GEMINIMODEL }}
           GEMINI_USAGE_DB: .state/gemini_usage.sqlite3
-          YTREFRESH_COMMENTS: ${ secrets.YTREFRESH_COMMENTS }
-          YTCLIENTID_COMMENTS: ${ secrets.YTCLIENTID_COMMENTS }
-          YTCLIENTSECRET_COMMENTS: ${ secrets.YTCLIENTSECRET_COMMENTS }
-          YTREFRESH_EDIT: ${ secrets.YTREFRESH_EDIT }
-          YTCLIENTID_EDIT: ${ secrets.YTCLIENTID_EDIT }
-          YTCLIENTSECRET_EDIT: ${ secrets.YTCLIENTSECRET_EDIT }
-          YTREFRESH: ${ secrets.YTREFRESH }
-          YTCLIENTID: ${ secrets.YTCLIENTID }
-          YTCLIENTSECRET: ${ secrets.YTCLIENTSECRET }
-          COMMENTS_AUTO_REPLY: ${ vars.COMMENTS_AUTO_REPLY || 'false' }
-          COMMENTS_DRY_RUN: ${ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }
+          YTREFRESH_COMMENTS: ${{ secrets.YTREFRESH_COMMENTS }}
+          YTCLIENTID_COMMENTS: ${{ secrets.YTCLIENTID_COMMENTS }}
+          YTCLIENTSECRET_COMMENTS: ${{ secrets.YTCLIENTSECRET_COMMENTS }}
+          YTREFRESH_EDIT: ${{ secrets.YTREFRESH_EDIT }}
+          YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH: ${{ secrets.YTREFRESH }}
+          YTCLIENTID: ${{ secrets.YTCLIENTID }}
+          YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
+          COMMENTS_AUTO_REPLY: ${{ vars.COMMENTS_AUTO_REPLY || 'false' }}
+          COMMENTS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
           COMMENTS_MAX_REPLIES_PER_RUN: "8"
           COMMENTS_MAX_SCAN: "300"
           COMMENTS_LOOKBACK_DAYS: "30"
@@ -101,4 +101,4 @@ jobs:
           path: |
             comment_state.json
             .state/gemini_usage.sqlite3
-          key: comments-state-${ github.run_id }-${ github.run_attempt }
+          key: comments-state-${{ github.run_id }}-${{ github.run_attempt }}
