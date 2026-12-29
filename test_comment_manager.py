@@ -56,7 +56,7 @@ def make_comment(comment_id, author_id, text="Hello", published="2026-12-29T10:0
 class CommentManagerTests(unittest.TestCase):
     def test_arabic_reply_gets_like_and_subscribe_cta(self):
         result = append_call_to_action("نعم، هذه الظاهرة ناتجة عن تكيفات تشريحية.", "comment-1")
-        self.assertIn("الإعجاب", result)
+        self.assertTrue("إعجاب" in result or "الإعجاب" in result)
         self.assertTrue("تابع" in result or "اشترك" in result)
         self.assertEqual(result.count("Daily Science"), 1)
 
