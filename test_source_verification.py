@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from source_verification import validate_source_records, verify_source_urls
+from source_verification import validate_source_records, verify_source_urls, format_source_records
 
 
 def valid_sources():
@@ -20,6 +20,16 @@ def valid_sources():
 
 
 class SourceVerificationTests(unittest.TestCase):
+
+    def test_structured_sources_render_as_readable_description_text(self):
+        rendered = format_source_records(valid_sources())
+        self.assertIn("Smithsonian Ocean — https://ocean.si.edu", rendered)
+        self.assertIn("يدعم:", rendered)
+        self.assertIn("Britannica", rendered)
+
+    def test_non_list_sources_render_empty(self):
+        self.assertEqual(format_source_records(None), "")
+
     def test_accepts_two_distinct_trusted_https_sources(self):
         self.assertEqual(validate_source_records(valid_sources()), [])
 
