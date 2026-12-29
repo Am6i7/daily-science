@@ -417,6 +417,9 @@ def run() -> int:
             if digest in state["processed"]:
                 counts["already_done"] += 1
                 continue
+            if dry_run and digest in state["previewed"]:
+                counts["already_done"] += 1
+                continue
             if author_id and author_id == channel_id:
                 mark_state(state, comment_id, "own_comment")
                 counts["skipped"] += 1
@@ -447,13 +450,11 @@ def run() -> int:
             action = decision["action"]
             if action == "skip":
                 counts["skipped"] += 1
-                if not dry_run:
-                    mark_state(state, comment_id, "skipped")
+                mark_state(state, comment_id, "skip_draft" if dry_run else "skipped", preview=dry_run)
                 continue
             if action == "review":
                 counts["review"] += 1
-                if not dry_run:
-                    mark_state(state, comment_id, "manual_review")
+                mark_state(state, comment_id, "review_draft" if dry_run else "manual_review", preview=dry_run)
                 continue
 
             reply_text = append_call_to_action(decision["answer"], seed=comment_id)
