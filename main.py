@@ -226,7 +226,7 @@ REVIEW = f"""أنت مدقق علمي ومحرر صارم. راجع سيناري
 """
 
 
-def review(draft, model):
+def review(draft, model, avoid_source_urls=None):
     """مراجعة ثانية. عند أي خلل نبقي المسودة الأصلية."""
     def words(scenes):
         return sum(len(x["narration"].split()) for x in scenes)
@@ -242,7 +242,15 @@ def review(draft, model):
                 raise ValueError("review broke the short")
         return {**draft, **new, "short": {**old_short, **new_short}}
 
-    new, name = ask_json(REVIEW + json.dumps(draft, ensure_ascii=False), model, parse, "review", rounds=3)
+    review_prompt = REVIEW
+    if avoid_source_urls:
+        blocked = "\\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
+        review_prompt += (
+            "\\n10. لا تعاود استخدام أي رابط مصدر سبق أن حُجب أو تعذّر التحقق منه. "
+            "استبدله بصفحة علمية مباشرة مفتوحة الوصول تدعم الادعاء نفسه:\\n"
+            + blocked
+        )
+    new, name = ask_json(review_prompt + json.dumps(draft, ensure_ascii=False), model, parse, "review", rounds=3)
     if new is None:
         print("review skipped: all models failed")
         return draft
@@ -250,7 +258,7 @@ def review(draft, model):
     return new
 
 
-def repair(draft, model):
+def repair(draft, model, avoid_source_urls=None):
     """يطلب من النموذج إصلاح ما خالف الشروط (غالبًا سرد أقصر من المطلوب) قبل صنع الفيديو."""
     def distance(x):  # الأقل أفضل
         a = audit_script(x, expected_format=EXPECTED_FORMAT)
@@ -271,6 +279,13 @@ def repair(draft, model):
                  "والـShort أربعة مشاهد من 55 إلى 70 كلمة، وأول جملة منطوقة فيه 4–6 كلمات، وآخر جملة سؤال يدعو للتعليق. نص صورة كل فيديو من كلمتين إلى 3 كلمات ولا يكرر العنوان. إن كان السرد قصيرًا فأضف شرحًا ومعلومات ثابتة علميًا، "
                  "لا حشوًا ولا تكرارًا. أبقِ التشكيل الكامل وكل الحقول. أخرج JSON فقط بالشكل نفسه.\n\n"
                + json.dumps(best, ensure_ascii=False))
+        if avoid_source_urls:
+            blocked = "\\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
+            ask += (
+                "\\nلا تستخدم روابط المصادر التالية مجددًا؛ استبدلها بروابط مباشرة مفتوحة الوصول "
+                "من ناشرين علميين موثوقين تدعم الادعاءات نفسها:\\n"
+                + blocked
+            )
         new, _ = ask_json(ask, model, check, "script repair", rounds=2)
         if new is None:
             break
@@ -320,8 +335,27 @@ def grow_short(x, model):
 unavailable_source_urls = set()
 for draft_no in range(3):
     draft, m = write_script(unavailable_source_urls)
-    d = grow_short(repair(review(draft, m), m), m)
+    d = grow_short(
+        repair(review(draft, m, unavailable_source_urls), m, unavailable_source_urls),
+        m,
+    )
     result = audit_script(d, expected_format=EXPECTED_FORMAT)
+
+    # لا نسمح للمراجعة أو الإصلاح بإعادة إدراج رابط سبق أن حُجب.
+    reused_blocked_urls = sorted(
+        {
+            str(source.get("url") or "").strip()
+            for source in (d.get("sources") or [])
+            if isinstance(source, dict)
+        }
+        & unavailable_source_urls
+    )
+    if reused_blocked_urls:
+        result["errors"].append(
+            "أُعيد استخدام رابط مصدر سبق أن تعذّر التحقق منه: "
+            + ", ".join(reused_blocked_urls)
+        )
+        result["passed"] = False
 
     # لا نتحقق من الشبكة إلا بعد اجتياز البنية والمحتوى كل الشروط المحلية.
     if result["passed"]:
