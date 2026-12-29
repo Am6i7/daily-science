@@ -5,6 +5,7 @@ on:
     paths:
       - 'main.py'
       - 'comment_manager.py'
+      - 'test_comment_manager.py'
       - 'authorize_comments.py'
       - 'check_youtube_comments_auth.py'
       - 'test_comment_manager.py'
