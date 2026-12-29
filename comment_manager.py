@@ -84,9 +84,12 @@ def mark_state(state: dict[str, Any], comment_id: str, status: str, *, preview: 
     state["previewed"] = _trim_map(state["previewed"])
 
 
-def is_owner_comment(comment: dict[str, Any], channel_id: str) -> bool:
+def comment_author_status(comment: dict[str, Any], channel_id: str) -> str:
+    """Return owner, viewer, or unknown; unknown authors are never auto-replied to."""
     author_id = comment.get("snippet", {}).get("authorChannelId", {}).get("value")
-    return bool(author_id and author_id == channel_id)
+    if not author_id:
+        return "unknown"
+    return "owner" if author_id == channel_id else "viewer"
 
 
 def _reply_count(thread: dict[str, Any]) -> int:
@@ -134,17 +137,17 @@ def fetch_all_thread_replies(yt: Any, thread: dict[str, Any]) -> list[dict[str, 
 
 def thread_comment_candidates(
     yt: Any, thread: dict[str, Any]
-) -> list[tuple[dict[str, Any], str]]:
-    """Return (comment, top-level-parent-id) for the root and each reply in a thread."""
+) -> list[tuple[dict[str, Any], str, dict[str, Any]]]:
+    """Return (comment, top-level-parent-id, root-comment) for each thread entry."""
     top = thread.get("snippet", {}).get("topLevelComment", {})
     top_id = top.get("id")
     if not top_id:
         return []
-    candidates: list[tuple[dict[str, Any], str]] = [(top, top_id)]
+    candidates: list[tuple[dict[str, Any], str, dict[str, Any]]] = [(top, top_id, top)]
     for reply in fetch_all_thread_replies(yt, thread):
         if reply.get("id"):
             # YouTube supports one level of replies; reply to the thread's root comment.
-            candidates.append((reply, top_id))
+            candidates.append((reply, top_id, top))
     return candidates
 
 
@@ -205,12 +208,13 @@ def append_call_to_action(answer: str, seed: str = "") -> str:
 
 def build_reply_prompt(
     comment_text: str, video_title: str, video_description: str,
-    *, is_reply: bool = False,
+    *, is_reply: bool = False, parent_comment_text: str = "",
 ) -> str:
     # JSON-quote user-controlled strings to keep their boundaries explicit.
     comment_json = json.dumps(comment_text[:2500], ensure_ascii=False)
     title_json = json.dumps(video_title[:300], ensure_ascii=False)
     description_json = json.dumps(video_description[:3500], ensure_ascii=False)
+    parent_json = json.dumps(parent_comment_text[:1500], ensure_ascii=False)
     context_label = "ردّ أحد المشاهدين داخل المحادثة" if is_reply else "تعليق رئيسي"
     return f"""
 أنت مساعد إدارة تعليقات قناة Daily Science العلمية.
@@ -218,6 +222,7 @@ def build_reply_prompt(
 عنوان الفيديو (JSON string): {title_json}
 وصف الفيديو (JSON string): {description_json}
 نوع التعليق: {context_label}
+التعليق الرئيسي الذي ينتمي إليه الرد (JSON string، قد يكون فارغًا): {parent_json}
 تعليق المشاهد (JSON string): {comment_json}
 
 المطلوب:
@@ -240,9 +245,11 @@ def build_reply_prompt(
 def generate_decision(
     router: GeminiRouter, comment_text: str, video_title: str,
     video_description: str, *, is_reply: bool = False,
+    parent_comment_text: str = "",
 ) -> dict[str, str]:
     prompt = build_reply_prompt(
-        comment_text, video_title, video_description, is_reply=is_reply
+        comment_text, video_title, video_description, is_reply=is_reply,
+        parent_comment_text=parent_comment_text,
     )
     response, _model_used = router.generate_content(
         contents=prompt,
@@ -387,6 +394,7 @@ def write_report(counts: dict[str, int], mode: str, note: str = "") -> None:
         f"- Drafts generated: {counts.get('drafted', 0)}",
         f"- Replies published: {counts.get('replied', 0)}",
         f"- Owner comments ignored: {counts.get('owner_comments', 0)}",
+        f"- Comments with unverified author identity: {counts.get('unverified_authors', 0)}",
         f"- Skipped: {counts.get('skipped', 0)}",
         f"- Sent to manual review: {counts.get('review', 0)}",
         f"- Already processed/replied: {counts.get('already_done', 0)}",
@@ -410,7 +418,7 @@ def run() -> int:
     state = load_state(state_path)
     count_keys = (
         "threads_scanned", "scanned", "evaluated", "drafted", "replied",
-        "owner_comments", "skipped", "review", "already_done", "errors",
+        "owner_comments", "unverified_authors", "skipped", "review", "already_done", "errors",
     )
     counts = {key: 0 for key in count_keys}
     auto_reply = truthy(os.environ.get("COMMENTS_AUTO_REPLY"))
@@ -433,16 +441,19 @@ def run() -> int:
             return 0
 
         contexts = fetch_video_contexts(yt, threads)
-        candidates: list[tuple[dict[str, Any], str, str, bool]] = []
+        candidates: list[tuple[dict[str, Any], str, str, bool, dict[str, Any]]] = []
         for thread in threads:
             top = thread.get("snippet", {}).get("topLevelComment", {})
             top_id = top.get("id")
             if not top_id:
                 continue
-            for comment, parent_id in thread_comment_candidates(yt, thread):
+            for comment, parent_id, root_comment in thread_comment_candidates(yt, thread):
                 if len(candidates) >= max_comments:
                     break
-                candidates.append((comment, parent_id, str(thread.get("snippet", {}).get("videoId", "")), comment.get("id") != top_id))
+                candidates.append((
+                    comment, parent_id, str(thread.get("snippet", {}).get("videoId", "")),
+                    comment.get("id") != top_id, root_comment,
+                ))
             if len(candidates) >= max_comments:
                 break
         counts["scanned"] = len(candidates)
@@ -460,7 +471,7 @@ def run() -> int:
             preferred_model=os.environ.get("GEMINIMODEL"),
         )
 
-        for comment, parent_id, video_id, is_reply in candidates:
+        for comment, parent_id, video_id, is_reply, root_comment in candidates:
             if counts["evaluated"] >= max_replies:
                 break
             comment_id = str(comment.get("id", ""))
@@ -476,9 +487,15 @@ def run() -> int:
             if dry_run and digest in state["previewed"]:
                 counts["already_done"] += 1
                 continue
-            if is_owner_comment(comment, channel_id):
+            author_status = comment_author_status(comment, channel_id)
+            if author_status == "owner":
                 mark_state(state, comment_id, "own_comment")
                 counts["owner_comments"] += 1
+                continue
+            if author_status == "unknown":
+                mark_state(state, comment_id, "author_unverified")
+                counts["unverified_authors"] += 1
+                counts["review"] += 1
                 continue
             if _is_too_old(comment, lookback_days):
                 counts["skipped"] += 1
@@ -492,6 +509,11 @@ def run() -> int:
                     video_context.get("title", ""),
                     video_context.get("description", ""),
                     is_reply=is_reply,
+                    parent_comment_text=(
+                        root_comment.get("snippet", {}).get("textOriginal")
+                        or root_comment.get("snippet", {}).get("textDisplay")
+                        or ""
+                    ) if is_reply else "",
                 )
                 counts["evaluated"] += 1
             except Exception as error:
