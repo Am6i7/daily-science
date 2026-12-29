@@ -4,7 +4,20 @@ on:
     branches: [main]
     paths:
       - 'main.py'
+      - 'comment_manager.py'
+      - 'authorize_comments.py'
+      - 'test_comment_manager.py'
       - 'gemini_router.py'
+      - 'comment_manager.py'
+      - 'test_comment_manager.py'
+      - 'authorize_comments.py'
+      - 'COMMENTS_SETUP.md'
+      - '.github/workflows/comments.yml'
+      - 'comment_manager.py'
+      - 'test_comment_manager.py'
+      - 'authorize_comments.py'
+      - 'COMMENTS_SETUP.md'
+      - '.github/workflows/comments.yml'
       - 'media_quality.py'
       - 'source_verification.py'
       - 'test_source_verification.py'
@@ -50,6 +63,6 @@ jobs:
       - name: Install focused test dependency
         run: python -m pip install requests
       - name: Compile production code
-        run: python -m py_compile main.py media_quality.py source_verification.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_source_verification.py test_publishing_schedule.py test_gemini_router.py translate.py update_title_metadata.py thumbs.py
+        run: python -m py_compile main.py media_quality.py source_verification.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_source_verification.py test_publishing_schedule.py test_gemini_router.py translate.py update_title_metadata.py thumbs.py comment_manager.py authorize_comments.py test_comment_manager.py
       - name: Run quality-gate tests
-        run: python -m unittest -v test_media_quality test_source_verification test_publishing_schedule test_gemini_router
+        run: python -m unittest -v test_media_quality test_source_verification test_publishing_schedule test_gemini_router test_comment_manager
