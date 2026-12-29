@@ -83,7 +83,8 @@ jobs:
           COMMENTS_AUTO_REPLY: ${{ vars.COMMENTS_AUTO_REPLY || 'false' }}
           COMMENTS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
           COMMENTS_MAX_REPLIES_PER_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.max_replies || '8' }}
-          COMMENTS_MAX_SCAN: "300"
+          COMMENTS_MAX_SCAN: "1000"
+          COMMENTS_MAX_COMMENTS_SCAN: "1000"
           COMMENTS_LOOKBACK_DAYS: "30"
           COMMENTS_STATE_PATH: comment_state.json
         run: python comment_manager.py
