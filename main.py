@@ -1741,7 +1741,7 @@ else:
 
 if sd and sd.get("scenes"):
     try:
-        s_title = (sd.get("title") or d["title"]).replace("#Shorts", "").strip()[:88] + " #Shorts"
+        s_title = re.sub(r"\s*#\S+", "", sd.get("title") or d["title"]).strip()[:88] + " #Shorts"
         s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: " + CREDITS)
         s_tags = d.get("tags", [])[:10] + ["Shorts"]

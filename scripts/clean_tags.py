@@ -38,7 +38,7 @@ def main():
             break
     changed = failed = 0
     for i in range(0, len(ids), 50):
-        for v in api.videos().list(part="snippet,localizations,status", id=",".join(ids[i:i + 50])).execute()["items"]:
+        for v in api.videos().list(part="snippet,localizations,status,contentDetails", id=",".join(ids[i:i + 50])).execute()["items"]:
             if v["status"]["privacyStatus"] != "public":
                 continue
             sn, loc = v["snippet"], v.get("localizations") or {}
@@ -48,6 +48,9 @@ def main():
             body["title"] = clean_title(sn["title"]) or sn["title"]
             body["description"] = clean_text(sn.get("description", ""))
             body["tags"] = [t for t in tags if not is_junk(t)]
+            short = re.fullmatch(r"PT(?:\d+S|1M)", v["contentDetails"]["duration"]) is not None
+            if short and "#shorts" not in body["title"].lower() and len(body["title"]) <= 92:
+                body["title"] += " #Shorts"
             new_loc = {code: {"title": clean_title(x["title"]) or x["title"],
                               "description": clean_text(x.get("description", ""))} for code, x in loc.items()}
             old_loc = {code: {"title": x["title"], "description": x.get("description", "")} for code, x in loc.items()}
