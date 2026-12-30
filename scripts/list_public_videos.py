@@ -32,7 +32,7 @@ while True:
 
 videos = []
 for i in range(0, len(ids), 50):
-    batch = yt.videos().list(part="snippet,contentDetails,status", id=",".join(ids[i:i+50]), maxResults=50).execute()
+    batch = yt.videos().list(part="snippet,contentDetails,status,statistics", id=",".join(ids[i:i+50]), maxResults=50).execute()
     videos.extend(batch.get("items", []))
 
 public = []
@@ -49,6 +49,9 @@ for v in videos:
         "description": (sn.get("description") or "")[:1200],
         "publishedAt": sn.get("publishedAt"),
         "duration": cd.get("duration"),
+        "views": int(v.get("statistics", {}).get("viewCount", 0)),
+        "likes": int(v.get("statistics", {}).get("likeCount", 0)),
+        "comments": int(v.get("statistics", {}).get("commentCount", 0)),
         "tags": sn.get("tags", [])[:20],
         "thumbnailUrl": thumb.get("url"),
         "privacyStatus": "public",
@@ -62,6 +65,9 @@ catalog = {
     "videos": public,
 }
 print("PUBLIC_VIDEO_CATALOG_JSON=" + json.dumps(catalog, ensure_ascii=False))
+for v in public:
+    print("STAT", v["publishedAt"], v["duration"], v["views"], v["likes"], v["comments"], v["id"], v["title"], sep=" | ")
+print("SUBSCRIBERS", channel.get("statistics", {}).get("subscriberCount"))
 summary = os.getenv("GITHUB_STEP_SUMMARY")
 if summary:
     with open(summary, "a", encoding="utf-8") as f:
