@@ -5,6 +5,9 @@ from pathlib import Path
 from comment_manager import (
     append_call_to_action,
     build_reply_prompt,
+    check_answer,
+    source_urls,
+    wants_call_to_action,
     comment_author_status,
     comment_digest,
     fetch_all_thread_replies,
@@ -196,6 +199,28 @@ class CommentManagerTests(unittest.TestCase):
             is_reply=True, parent_comment_text="Original top-level question",
         )
         self.assertIn("Original top-level question", prompt_with_parent)
+
+
+class FactCheckTests(unittest.TestCase):
+    class Router:
+        def __init__(self, text):
+            self.text = text
+
+        def generate_content(self, **kwargs):
+            return type("R", (), {"text": self.text})(), "m"
+
+    def test_only_clear_approval_publishes(self):
+        for text, expected in (('{"approved": true}', True), ('{"approved": "yes"}', False),
+                               ('{"approved": false}', False), ("not json", False), ("[]", False)):
+            self.assertIs(check_answer(self.Router(text), "q", "a", "t", "d", ""), expected, text)
+
+    def test_only_trusted_reference_links_are_fetched(self):
+        text = "https://ocean.si.edu/a. https://evil.example.com/x https://youtu.be/abcdefghijk"
+        self.assertEqual(source_urls(text), ["https://ocean.si.edu/a"])
+
+    def test_subscribe_invitation_is_occasional(self):
+        hits = sum(wants_call_to_action(f"c{i}") for i in range(400))
+        self.assertTrue(60 < hits < 140, hits)
 
 
 if __name__ == "__main__":

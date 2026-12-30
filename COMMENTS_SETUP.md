@@ -92,7 +92,9 @@ verification steps depending on the app and requested scopes.
 
 The answer follows the commenter's language, is limited to a few concise sentences,
 and is grounded in the video's title/description and the original thread context.
-The manager adds one of several short invitations to like the video and subscribe
+Cited pages from the video description (a Short uses its long video's) are read
+as references, a second model pass must approve every reply before it is posted,
+and about one reply in four gets one of several short invitations to like the video and subscribe
 to Daily Science. Uncertain scientific claims and sensitive requests go to review.
 
 ## YouTube Data API methods
