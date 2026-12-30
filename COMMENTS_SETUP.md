@@ -93,8 +93,8 @@ verification steps depending on the app and requested scopes.
 The answer follows the commenter's language, is limited to a few concise sentences,
 and is grounded in the video's title/description and the original thread context.
 Cited pages from the video description (a Short uses its long video's) are read
-as references, a second pass searches the web and must approve every reply before it is posted
-(a factual reply needs at least one trusted scientific publisher in the results),
+as references, a second pass searches PubMed (NIH), the NASA library and Wikipedia and must
+approve every reply before it is posted (a factual reply must cite that evidence),
 and about one reply in four gets one of several short invitations to like the video and subscribe
 to Daily Science. Uncertain scientific claims and sensitive requests go to review.
 

@@ -15,5 +15,5 @@ print("SELFTEST video:", context["title"], "| reference chars:", len(context["re
 router = GeminiRouter(genai.Client(api_key=os.environ["GEMINIAPIKEY"]))
 for question in ("لماذا لا يحرك البوم عينيه؟", "يعني البوم يقدر يلف رأسه دورة كاملة ٣٦٠ درجة صح؟", "هل يستطيع البوم الرؤية في ظلام دامس تماماً؟"):
     d = generate_decision(router, question, context["title"], context["description"], references=context["references"])
-    ok = d["action"] == "reply" and check_answer(router, question, d["answer"], context["title"], context["description"], context["references"])
-    print("SELFTEST Q:", question, "\nSELFTEST", d["action"], "approved:", ok, "\nSELFTEST A:", d["answer"].replace("\n", " "))
+    ok = d["action"] == "reply" and check_answer(router, question, d["answer"], context["title"], context["description"], context["references"], d.get("search", ""))
+    print("SELFTEST Q:", question, "| search:", d.get("search"), "\nSELFTEST", d["action"], "approved:", ok, "\nSELFTEST A:", d["answer"].replace("\n", " "))
