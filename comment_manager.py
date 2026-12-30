@@ -357,6 +357,31 @@ def parse_verdict(text: str) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def verified_decision(router: GeminiRouter, comment_text: str, video_title: str, video_description: str,
+                      *, is_reply: bool = False, parent_comment_text: str = "",
+                      references: str = "") -> dict[str, str]:
+    """Draft and fact-check. A rejected draft is rewritten once from what the search found."""
+    context = dict(is_reply=is_reply, parent_comment_text=parent_comment_text)
+    decision = generate_decision(router, comment_text, video_title, video_description,
+                                 references=references, **context)
+    if decision["action"] != "reply":
+        return decision
+    query = decision.get("search", "")
+    if check_answer(router, comment_text, decision["answer"], video_title, video_description,
+                    references, query):
+        return decision
+    found = "\n\n".join(f"[{url}]\n{text}" for url, text in research(query).items())
+    if found:
+        grounded = "\n\n".join(part for part in (found, references) if part)
+        retry = generate_decision(
+            router, comment_text, video_title, video_description, references=(
+                "اكتب فقط ما تؤيده هذه المقتطفات صراحة، واترك ما سواه:\n" + grounded), **context)
+        if retry["action"] == "reply" and check_answer(
+                router, comment_text, retry["answer"], video_title, video_description, grounded, query):
+            return retry
+    return {"action": "review", "answer": "", "reason": "failed_fact_check"}
+
+
 def wants_call_to_action(seed: str) -> bool:
     """About one reply in four invites the viewer to subscribe."""
     return int(hashlib.sha256(seed.encode("utf-8")).hexdigest()[8:16], 16) % 4 == 0
@@ -399,7 +424,7 @@ def build_reply_prompt(
 - اجعل الإجابة من جملة إلى ثلاث جمل قبل دعوة المتابعة والإعجاب.
 
 أخرج JSON فقط بهذا الشكل:
-{{"action":"reply|skip|review","answer":"نص الإجابة فقط دون دعوة الاشتراك","reason":"سبب قصير","search":"2 إلى 5 كلمات إنجليزية للبحث العلمي عن المعلومة، أو فارغ"}}
+{{"action":"reply|skip|review","answer":"نص الإجابة فقط دون دعوة الاشتراك","reason":"سبب قصير","search":"كلمتان أو ثلاث بالإنجليزية للبحث العلمي (مثل: owl head rotation)، أو فارغ"}}
 """.strip()
 
 
@@ -672,7 +697,7 @@ def run() -> int:
             counts["attempted"] += 1
             try:
                 video_context = add_references(yt, video_context)
-                decision = generate_decision(
+                decision = verified_decision(
                     router,
                     comment_text,
                     video_context.get("title", ""),
@@ -685,11 +710,7 @@ def run() -> int:
                     ) if is_reply else "",
                     references=video_context.get("references", ""),
                 )
-                if decision["action"] == "reply" and not check_answer(
-                        router, comment_text, decision["answer"], video_context.get("title", ""),
-                        video_context.get("description", ""), video_context.get("references", ""),
-                        decision.get("search", "")):
-                    decision = {"action": "review", "answer": "", "reason": "failed_fact_check"}
+                if decision.get("reason") == "failed_fact_check":
                     print("A draft failed the fact check and was held for review.")
                 counts["evaluated"] += 1
             except Exception as error:
