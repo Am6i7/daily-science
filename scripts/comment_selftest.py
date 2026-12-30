@@ -17,3 +17,12 @@ for question in ("لماذا لا يحرك البوم عينيه؟", "يعني �
     d = generate_decision(router, question, context["title"], context["description"], references=context["references"])
     ok = d["action"] == "reply" and check_answer(router, question, d["answer"], context["title"], context["description"], context["references"])
     print("SELFTEST Q:", question, "\nSELFTEST", d["action"], "approved:", ok, "\nSELFTEST A:", d["answer"].replace("\n", " "))
+
+from comment_manager import page_text, source_urls
+for v in [x for x in videos if x["status"]["privacyStatus"] == "public"][:8]:
+    text = v["snippet"]["description"]
+    ctx = add_references(yt, {"description": text})
+    print("SELFTEST DESC", v["id"], "| parent link:", "youtu.be/" in text, "| urls:",
+          [(u, len(page_text(u))) for u in source_urls(ctx["description"])], "| refs:", len(ctx["references"]))
+    if "البوم" in v["snippet"]["title"]:
+        print("SELFTEST RAW", repr(text[:900]))
