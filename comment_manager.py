@@ -268,22 +268,51 @@ def build_check_prompt(comment_text: str, answer: str, video_title: str,
 تعليق المشاهد: {json.dumps(comment_text[:2500], ensure_ascii=False)}
 الرد المقترح: {json.dumps(answer, ensure_ascii=False)}
 
-ارفض الرد إن احتوى معلومة خاطئة، أو رقمًا أو ادعاء لا تؤيده المراجع وليس من العلم الراسخ، أو مبالغة،
-أو لم يجب عما سأل عنه المشاهد. رد الشكر أو الترحيب الخالي من المعلومات يقبل.
-أخرج JSON فقط: {{"approved": true أو false, "reason": "سبب قصير"}}""".strip()
+إن احتوى الرد أي معلومة علمية فابحث في الويب الآن للتحقق منها، وابحث في مصادر علمية مثل
+NASA وNOAA وUSGS وNIH وESA وSmithsonian وBritannica وNature، ولا تكتفِ بالمراجع المرفقة ولا بذاكرتك.
+ارفض الرد إن خالفت المصادر أي معلومة فيه، أو لم تجد ما يؤيدها، أو كان فيه مبالغة،
+أو لم يجب عما سأل عنه المشاهد. رد الشكر أو الترحيب الخالي من المعلومات يقبل دون بحث.
+أخرج JSON فقط: {{"approved": true أو false, "factual": true إن كان في الرد معلومة علمية وإلا false, "reason": "سبب قصير"}}""".strip()
+
+
+def searched_domains(response: Any) -> set[str]:
+    """Trusted publishers that the search behind this response actually returned."""
+    found: set[str] = set()
+    for candidate in getattr(response, "candidates", None) or []:
+        metadata = getattr(candidate, "grounding_metadata", None)
+        for chunk in getattr(metadata, "grounding_chunks", None) or []:
+            web = getattr(chunk, "web", None)
+            for value in (getattr(web, "domain", None), getattr(web, "title", None)):
+                if domain := trusted_source_domain(str(value or "")):
+                    found.add(domain)
+    return found
 
 
 def check_answer(router: GeminiRouter, comment_text: str, answer: str, video_title: str,
                  video_description: str, references: str) -> bool:
-    """Second, independent pass. Anything other than a clear approval blocks publishing."""
+    """Second pass with live web search. A factual reply needs a trusted search result."""
     response, _model = router.generate_content(
         contents=build_check_prompt(comment_text, answer, video_title, video_description, references),
-        config={"response_mime_type": "application/json"},
+        config={"tools": [{"google_search": {}}]},
     )
-    try:
-        return json.loads(getattr(response, "text", "") or "").get("approved") is True
-    except (json.JSONDecodeError, AttributeError):
+    verdict = parse_verdict(getattr(response, "text", "") or "")
+    if verdict.get("approved") is not True:
+        print("fact check rejected:", str(verdict.get("reason", ""))[:160])
         return False
+    if verdict.get("factual") is False:
+        return True
+    domains = searched_domains(response)
+    print("fact check trusted sources:", sorted(domains) or "none")
+    return bool(domains)
+
+
+def parse_verdict(text: str) -> dict[str, Any]:
+    start, end = text.find("{"), text.rfind("}")
+    try:
+        value = json.loads(text[start:end + 1])
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 def wants_call_to_action(seed: str) -> bool:

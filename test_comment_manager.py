@@ -209,8 +209,18 @@ class FactCheckTests(unittest.TestCase):
         def generate_content(self, **kwargs):
             return type("R", (), {"text": self.text})(), "m"
 
+    def test_factual_reply_needs_a_trusted_search_result(self):
+        def router(domain):
+            web = type("W", (), {"title": domain, "domain": None})()
+            meta = type("M", (), {"grounding_chunks": [type("C", (), {"web": web})()]})()
+            response = type("R", (), {"text": '```json\n{"approved": true, "factual": true}\n```',
+                                      "candidates": [type("K", (), {"grounding_metadata": meta})()]})()
+            return type("G", (), {"generate_content": lambda self, **kw: (response, "m")})()
+        self.assertTrue(check_answer(router("nasa.gov"), "q", "a", "t", "d", ""))
+        self.assertFalse(check_answer(router("randomblog.com"), "q", "a", "t", "d", ""))
+
     def test_only_clear_approval_publishes(self):
-        for text, expected in (('{"approved": true}', True), ('{"approved": "yes"}', False),
+        for text, expected in (('{"approved": true, "factual": false}', True), ('{"approved": true}', False), ('{"approved": "yes"}', False),
                                ('{"approved": false}', False), ("not json", False), ("[]", False)):
             self.assertIs(check_answer(self.Router(text), "q", "a", "t", "d", ""), expected, text)
 
