@@ -112,6 +112,20 @@ def _what_if_chain_errors(data: dict[str, Any], scene_count: int) -> list[str]:
     return errors
 
 
+def _top_list_errors(data: dict[str, Any], scenes: list, short_scenes: list) -> list[str]:
+    """Every creature needs its own footage subject and its own reference."""
+    errors: list[str] = []
+    subjects = [str(s.get("subject_en") or "").strip().lower() if isinstance(s, dict) else ""
+                for s in scenes + short_scenes]
+    if not all(subjects):
+        errors.append("نمط القائمة: كل مشهد (في الطويل والشورت) يحتاج subject_en باسم الكائن")
+    if len(set(filter(None, subjects[:len(scenes)]))) != 4:
+        errors.append("نمط القائمة: يجب أن يعرض الفيديو أربعة كائنات مختلفة بالضبط")
+    if len(data.get("sources") or []) != 4:
+        errors.append("نمط القائمة: يلزم أربعة مراجع، مرجع لكل كائن")
+    return errors
+
+
 def audit_script(data: dict[str, Any], expected_format: str | None = None) -> dict[str, Any]:
     """Strict pre-TTS gate for script length, hook, repetition and packaging."""
     errors: list[str] = []
@@ -131,12 +145,14 @@ def audit_script(data: dict[str, Any], expected_format: str | None = None) -> di
         errors.append("وصف الفيديو مفقود")
     if not str(data.get("topic") or "").strip():
         errors.append("موضوع الفيديو مفقود")
-    allowed_formats = {"what_if", "unusual_creature", "myth_busting", "everyday_technology"}
+    allowed_formats = {"what_if", "unusual_creature", "myth_busting", "everyday_technology", "top_list"}
     if data.get("format") not in allowed_formats:
-        errors.append("حقل format ليس واحدًا من الأنماط العلمية الأربعة")
+        errors.append("حقل format ليس واحدًا من الأنماط العلمية المعتمدة")
     elif expected_format is not None and data.get("format") != expected_format:
         errors.append(f"النمط لا يطابق النمط الإلزامي لهذه الجولة: {expected_format}")
     errors.extend(_what_if_chain_errors(data, len(scenes)))
+    if data.get("format") == "top_list":
+        errors.extend(_top_list_errors(data, scenes, short_scenes))
 
     if len(scenes) < 6 or len(scenes) > 14:
         errors.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")

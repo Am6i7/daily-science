@@ -33,20 +33,28 @@ STYLE_PROFILES = {
     "unusual_creature": "أسرار الكائنات الغريبة: اكشف تكيفًا أو قدرة غير مألوفة لكائن محدد، واربط كل مشهد بتفسير علمي واضح.",
     "myth_busting": "تصحيح المفاهيم الشائعة: اذكر اعتقادًا شائعًا بصياغة منصفة، ثم اختبره بالأدلة وبيّن الجزء الصحيح والخاطئ.",
     "everyday_technology": "كيف تعمل التقنيات اليومية؟: فكّك تقنية مألوفة إلى خطوات مترابطة من المدخلات إلى الآلية فالنتيجة، بلغة بسيطة.",
+    "top_list": "أربعة كائنات مدهشة: قائمة تنازلية من أربعة كائنات حقيقية تجمعها صفة واحدة (الأغرب، الأبرع تمويهًا، الأشد سمية...)، وأقواها في الآخر.",
 }
 STYLE_NAMES = {
     "what_if": "ماذا لو؟",
     "unusual_creature": "أسرار الكائنات الغريبة",
     "myth_busting": "تصحيح المفاهيم الشائعة",
     "everyday_technology": "كيف تعمل التقنيات اليومية",
+    "top_list": "أربعة كائنات مدهشة",
 }
 hist = json.load(open("topics.json", encoding="utf-8")) if os.path.exists("topics.json") else []
 EXPECTED_FORMAT = list(STYLE_PROFILES)[len(hist) % len(STYLE_PROFILES)]
-PROMPT = (open("prompt.txt", encoding="utf-8").read()
-          .replace("HISTORY", " | ".join(hist[-80:]))
-          .replace("NARRATIVE_STYLE", STYLE_PROFILES[EXPECTED_FORMAT])
-          .replace("REQUIRED_FORMAT", EXPECTED_FORMAT)
-          .replace("STYLE_NAME", STYLE_NAMES[EXPECTED_FORMAT]))
+
+
+def build_prompt(fmt):
+    return (open("prompt.txt", encoding="utf-8").read()
+            .replace("HISTORY", " | ".join(hist[-80:]))
+            .replace("NARRATIVE_STYLE", STYLE_PROFILES[fmt])
+            .replace("REQUIRED_FORMAT", fmt)
+            .replace("STYLE_NAME", STYLE_NAMES[fmt]))
+
+
+PROMPT = build_prompt(EXPECTED_FORMAT)
 
 
 def channel_lessons():
@@ -92,7 +100,8 @@ def channel_lessons():
               "ودون مبالغة أو تضحية بالدقة العلمية. العينة صغيرة، فاعتبرها إشارة لا قاعدة.")
 
 
-PROMPT += channel_lessons()
+LESSONS = channel_lessons()
+PROMPT += LESSONS
 SHORT_FOR = os.environ.get("SHORT_FOR", "").strip()  # معرف فيديو طويل منشور ينقصه Short
 if SHORT_FOR and hist:
     PROMPT += f'\n\nاستثناء من قاعدة التكرار: اكتب هذه المرة عن هذا الموضوع تحديدًا: "{hist[-1]}".'
@@ -226,6 +235,7 @@ REVIEW = f"""أنت مدقق علمي ومحرر صارم. راجع سيناري
 7. لا تغيّر قيمة format المطلوبة في هذه الجولة؛ القيمة الإلزامية هي: {EXPECTED_FORMAT}.
 8. يجب أن تكون sources من 2 إلى 4 كائنات، ولكل مصدر title وURL مباشر وsupports يحدد الادعاء الذي يدعمه. لا تخترع مصدرًا أو رابطًا.
 9. إذا كان format هو what_if، فتحقق من وجود what_if_chain بأربع مراحل سببية مرتبة ومطابقة للمشاهد. لا تجعل الفرضية حقيقة مؤكدة ولا تعرض نتيجة تخمينية كأنها يقين.
+10. إذا كان في المشاهد حقل subject_en لكل مشهد (نمط القائمة) فأبقه، وتأكد أنه اسم الكائن الذي يتحدث عنه المشهد.
 أخرج JSON فقط بالشكل نفسه.
 
 """
@@ -251,7 +261,7 @@ def review(draft, model, avoid_source_urls=None):
     if avoid_source_urls:
         blocked = "\n".join(f"- {url}" for url in sorted(set(avoid_source_urls)))
         review_prompt += (
-            "\n10. لا تعاود استخدام أي رابط مصدر سبق أن حُجب أو تعذّر التحقق منه. "
+            "\n11. لا تعاود استخدام أي رابط مصدر سبق أن حُجب أو تعذّر التحقق منه. "
             "استبدله بصفحة علمية مباشرة مفتوحة الوصول تدعم الادعاء نفسه:\n"
             + blocked
         )
@@ -354,6 +364,12 @@ def new_sources(x, model):
 
 unavailable_source_urls = set()
 for draft_no in range(3):
+    # نمط القائمة أصعب من غيره: إن رُفض مرتين نرجع لنمط عادي حتى لا يضيع فيديو اليوم
+    if draft_no == 2 and EXPECTED_FORMAT == "top_list":
+        EXPECTED_FORMAT = "unusual_creature"
+        PROMPT = build_prompt(EXPECTED_FORMAT) + LESSONS
+        REVIEW = REVIEW.replace("top_list", EXPECTED_FORMAT, 1)
+        print("top_list rejected twice, falling back to", EXPECTED_FORMAT)
     draft, m = write_script(unavailable_source_urls)
     d = grow_short(
         repair(review(draft, m, unavailable_source_urls), m, unavailable_source_urls),
@@ -578,14 +594,14 @@ def frames_of(seg, vertical):
     return pics
 
 
-photos = {True: [], False: []}  # مقاطع الصور المصنوعة لكل اتجاه
+photos = {}  # مقاطع الصور المصنوعة لكل (اتجاه، موضوع)
 used_photos = {True: set(), False: set()}
 MAX_PHOTOS = 8
 
 
 def photo_segment(subject, vertical):
     """صورة حقيقية للموضوع بدل لقطة لا علاقة لها، وصورة جديدة كل مرة. الحركة تضاف عند التركيب."""
-    made = photos[vertical]
+    made = photos.setdefault((vertical, subject), [])
     photo = None
     if len(made) < MAX_PHOTOS:
         try:
@@ -594,7 +610,7 @@ def photo_segment(subject, vertical):
             print("photo fallback failed:", str(e)[:100])
     if photo is None:
         return random.choice(made) if made else None
-    seg = W / f"photo_{int(vertical)}_{len(made)}.mp4"
+    seg = W / f"photo_{int(vertical)}_{re.sub(r'[^a-z0-9]+', '-', subject.lower())}_{len(made)}.mp4"
     if photo:
         photo.save(W / "photo.jpg", quality=95)
         sh(["ffmpeg", "-y", "-loop", "1", "-i", str(W / "photo.jpg"), "-t", "6", "-r", str(FPS),
@@ -604,9 +620,9 @@ def photo_segment(subject, vertical):
     return seg
 
 
-def pixabay(q, outs, vertical=False, say=""):
+def pixabay(q, outs, vertical=False, say="", subject=None):
     """يضع لقطة في كل مسار من outs. لا تُقبل لقطة إلا إن أظهرت موضوع الفيديو أو ما يقال في المشهد."""
-    subject = (d.get("subject_en") or d.get("thumb_query_en") or q).strip()
+    subject = (subject or d.get("subject_en") or d.get("thumb_query_en") or q).strip()
 
     def stems(text):
         return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", text.lower())}
@@ -649,10 +665,12 @@ def pixabay(q, outs, vertical=False, say=""):
     chosen = ready[:need] if final is None else [ready[i] for i in final][:need]
     print(f"clips '{q}': checked {len(shown)}, preview ok {len(short_list)}, "
           f"final ok {len(chosen)}, need {need}")
+    for h, _ in chosen:
+        h["subject"] = subject
     verified.extend(h for h, _ in chosen if h["id"] not in {v["id"] for v in verified})
 
     if len(chosen) < need:  # لقطات مقبولة من مشاهد سابقة، بثوانٍ مختلفة
-        spare = [h for h in verified if h["id"] not in {x["id"] for x, _ in chosen}]
+        spare = [h for h in verified if h.get("subject") == subject and h["id"] not in {x["id"] for x, _ in chosen}]
         for h in random.sample(spare, min(need - len(chosen), len(spare))):
             if seg := cut(h):
                 chosen.append((h, seg))
@@ -674,7 +692,7 @@ def pixabay(q, outs, vertical=False, say=""):
     if added:
         print(f"clips: added {added} photos of", subject)
     if not segs:  # آخر حل حتى لا يضيع فيديو اليوم
-        pool = best([(subject, "all"), (q, "all"), ("science", "all")], need, set())
+        pool = best([(subject, "all"), (q, "all"), ("science", "all")], need, set()) if d.get("format") != "top_list" else best([(subject, "all")], need, set())
         segs = [seg for h in pool if (seg := cut(h))]
         print("clips: nothing verified, using search results for", subject)
     if not segs:
@@ -1091,7 +1109,8 @@ def build_video(scenes, tag, w, h, style, per_chunk, cut, hook=None):
         step = cut * 0.6 if short and i == 0 else cut
         n = max(1, math.ceil(L / step))
         clips = [D / f"c{i}_{j}.mp4" for j in range(n)]
-        pixabay(sc["visual_query_en"], clips, vertical=h > w, say=sc["narration"])
+        pixabay(sc["visual_query_en"], clips, vertical=h > w, say=sc["narration"],
+                subject=sc.get("subject_en"))
         for j, c in enumerate(clips):
             if j:
                 sfx_times.append(t0 + (frames * j / n) / FPS)

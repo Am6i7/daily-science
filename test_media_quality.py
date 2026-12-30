@@ -58,6 +58,21 @@ def valid_payload():
 
 
 class ScriptQualityTests(unittest.TestCase):
+    def test_top_list_needs_four_subjects_and_four_sources(self):
+        payload = valid_payload()
+        payload["format"] = "top_list"
+        result = audit_script(payload, expected_format="top_list")
+        self.assertFalse(result["passed"])
+        names = ["owl", "octopus", "chameleon", "axolotl"]
+        for i, scene in enumerate(payload["scenes"]):
+            scene["subject_en"] = names[i % 4]
+        for scene in payload["short"]["scenes"]:
+            scene["subject_en"] = "axolotl"
+        payload["sources"] = payload["sources"] + [
+            {**s, "url": s["url"] + "-2"} for s in payload["sources"]]
+        result = audit_script(payload, expected_format="top_list")
+        self.assertTrue(result["passed"], result["errors"] + result["fixable"])
+
     def test_valid_script_passes_constraints(self):
         result = audit_script(valid_payload())
         self.assertTrue(result["passed"], result["errors"])
