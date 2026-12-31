@@ -197,7 +197,7 @@ def ask_json(contents, first, parse, label, rounds=2):
 
 
 OPEN_SOURCES = ("فضّل الصفحات التي تسمح بالفتح الآلي: nasa.gov و noaa.gov و usgs.gov و nih.gov "
-                "و esa.int و si.edu. وتجنّب nature.com و science.org و sciencedirect.com و pnas.org و britannica.com "
+                "و esa.int. وتجنّب si.edu (ومنه ocean.si.edu) و nature.com و science.org و sciencedirect.com و pnas.org و britannica.com "
                 "لأنها كثيرًا ما تحجب الفحص الآلي.")
 
 
