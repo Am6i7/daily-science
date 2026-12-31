@@ -2,7 +2,7 @@ name: YouTube comment replies
 
 on:
   schedule:
-    - cron: '23 */6 * * *'
+    - cron: '7,22,37,52 * * * *'  # كل 15 دقيقة (قد يؤخرها GitHub)
   workflow_dispatch:
     inputs:
       dry_run:
@@ -62,8 +62,28 @@ jobs:
 
       - name: Validate Python files
         run: |
-          python -m py_compile comment_manager.py gemini_router.py test_comment_manager.py
-          python -m unittest -v test_comment_manager
+          python -m py_compile comment_manager.py question_poster.py gemini_router.py
+          python -m unittest -v test_comment_manager test_question_poster
+
+      - name: Post a question comment on new public videos
+        continue-on-error: true  # فشل السؤال لا يوقف الردود
+        env:
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+          GEMINIMODEL: ${{ vars.GEMINIMODEL }}
+          GEMINI_USAGE_DB: .state/gemini_usage.sqlite3
+          YTREFRESH_COMMENTS: ${{ secrets.YTREFRESH_COMMENTS }}
+          YTCLIENTID_COMMENTS: ${{ secrets.YTCLIENTID_COMMENTS }}
+          YTCLIENTSECRET_COMMENTS: ${{ secrets.YTCLIENTSECRET_COMMENTS }}
+          YTREFRESH_EDIT: ${{ secrets.YTREFRESH_EDIT }}
+          YTCLIENTID_EDIT: ${{ secrets.YTCLIENTID_EDIT }}
+          YTCLIENTSECRET_EDIT: ${{ secrets.YTCLIENTSECRET_EDIT }}
+          YTREFRESH: ${{ secrets.YTREFRESH }}
+          YTCLIENTID: ${{ secrets.YTCLIENTID }}
+          YTCLIENTSECRET: ${{ secrets.YTCLIENTSECRET }}
+          COMMENTS_AUTO_REPLY: ${{ vars.COMMENTS_AUTO_REPLY || 'false' }}
+          COMMENTS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+          COMMENTS_STATE_PATH: comment_state.json
+        run: python question_poster.py
 
       - name: Scan comments and draft or publish replies
         if: vars.COMMENTS_AUTO_REPLY == 'true' || github.event_name == 'workflow_dispatch'

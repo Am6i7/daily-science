@@ -6,9 +6,13 @@ on:
       - 'main.py'
       - 'comment_manager.py'
       - 'test_comment_manager.py'
+      - 'question_poster.py'
+      - 'test_question_poster.py'
       - 'authorize_comments.py'
       - 'check_youtube_comments_auth.py'
       - 'test_comment_manager.py'
+      - 'question_poster.py'
+      - 'test_question_poster.py'
       - 'gemini_router.py'
       - 'media_quality.py'
       - 'source_verification.py'
@@ -33,6 +37,8 @@ on:
       - 'authorize_comments.py'
       - 'check_youtube_comments_auth.py'
       - 'test_comment_manager.py'
+      - 'question_poster.py'
+      - 'test_question_poster.py'
       - 'gemini_router.py'
       - 'media_quality.py'
       - 'source_verification.py'
@@ -63,6 +69,6 @@ jobs:
       - name: Install focused test dependency
         run: python -m pip install requests
       - name: Compile production code
-        run: python -m py_compile main.py media_quality.py source_verification.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_source_verification.py test_publishing_schedule.py test_gemini_router.py translate.py update_title_metadata.py thumbs.py comment_manager.py authorize_comments.py check_youtube_comments_auth.py test_comment_manager.py
+        run: python -m py_compile main.py media_quality.py source_verification.py production_schedule.py gemini_router.py publish.py test_media_quality.py test_source_verification.py test_publishing_schedule.py test_gemini_router.py translate.py update_title_metadata.py thumbs.py comment_manager.py authorize_comments.py check_youtube_comments_auth.py test_comment_manager.py question_poster.py test_question_poster.py
       - name: Run quality-gate tests
-        run: python -m unittest -v test_media_quality test_source_verification test_publishing_schedule test_gemini_router test_comment_manager
+        run: python -m unittest -v test_media_quality test_source_verification test_publishing_schedule test_gemini_router test_comment_manager test_question_poster

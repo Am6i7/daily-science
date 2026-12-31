@@ -10,6 +10,9 @@ from comment_manager import (
     wants_call_to_action,
     comment_author_status,
     comment_digest,
+    count_draft,
+    drafts_today,
+    record_failure,
     fetch_all_thread_replies,
     load_state,
     mark_state,
@@ -227,6 +230,17 @@ class FactCheckTests(unittest.TestCase):
     def test_subscribe_invitation_is_occasional(self):
         hits = sum(wants_call_to_action(f"c{i}") for i in range(400))
         self.assertTrue(60 < hits < 140, hits)
+
+
+class LimitTests(unittest.TestCase):
+    def test_daily_counter_and_failure_cap(self):
+        state = {"processed": {}, "previewed": {}}
+        count_draft(state)
+        self.assertEqual(drafts_today(state), 1)
+        self.assertFalse(record_failure(state, "c"))
+        self.assertFalse(record_failure(state, "c"))
+        self.assertTrue(record_failure(state, "c"))
+        self.assertIn(comment_digest("c"), state["processed"])
 
 
 if __name__ == "__main__":

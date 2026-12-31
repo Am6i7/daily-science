@@ -105,3 +105,10 @@ to Daily Science. Uncertain scientific claims and sensitive requests go to revie
   is incomplete.
 - comments.insert publishes the generated response using the top-level comment
   ID as snippet.parentId.
+
+## Schedule and question comments
+
+- The workflow runs every 15 minutes (GitHub may delay scheduled runs).
+- question_poster.py posts one question on each video that became public in the last 72 hours. Pinning is manual; the public API cannot pin.
+- Reply drafts are capped at 12 per UTC day to protect the Gemini quota used by video production.
+- Set COMMENTS_AUTO_REPLY=false to stop both questions and replies.

@@ -40,6 +40,9 @@ DEFAULT_MAX_REPLIES = 8
 DEFAULT_MAX_SCAN = 1000
 DEFAULT_MAX_COMMENTS_SCAN = 1000
 DEFAULT_LOOKBACK_DAYS = 30
+# التشغيل المتكرر يشارك حصة Gemini مع صناعة الفيديو، فنحدّ الاستهلاك اليومي
+DEFAULT_MAX_DRAFTS_PER_DAY = 12
+MAX_DRAFT_FAILURES = 3
 
 
 def truthy(value: str | None) -> bool:
@@ -87,6 +90,29 @@ def mark_state(state: dict[str, Any], comment_id: str, status: str, *, preview: 
     target[comment_digest(comment_id)] = entry
     state["processed"] = _trim_map(state["processed"])
     state["previewed"] = _trim_map(state["previewed"])
+
+
+def drafts_today(state: dict[str, Any]) -> int:
+    record = state.get("daily", {})
+    today = datetime.now(timezone.utc).date().isoformat()
+    return int(record.get("count", 0)) if record.get("date") == today else 0
+
+
+def count_draft(state: dict[str, Any]) -> None:
+    today = datetime.now(timezone.utc).date().isoformat()
+    state["daily"] = {"date": today, "count": drafts_today(state) + 1}
+
+
+def record_failure(state: dict[str, Any], comment_id: str) -> bool:
+    """Count a failed draft; after the limit the comment is left for manual review."""
+    failures = state.setdefault("failures", {})
+    digest = comment_digest(comment_id)
+    failures[digest] = int(failures.get(digest, 0)) + 1
+    if failures[digest] >= MAX_DRAFT_FAILURES:
+        mark_state(state, comment_id, "manual_review")
+        failures.pop(digest)
+        return True
+    return False
 
 
 def comment_author_status(comment: dict[str, Any], channel_id: str) -> str:
@@ -693,8 +719,11 @@ def run() -> int:
                 counts["skipped"] += 1
                 continue
 
+            if drafts_today(state) >= DEFAULT_MAX_DRAFTS_PER_DAY:
+                break
             video_context = contexts.get(video_id, {})
             counts["attempted"] += 1
+            count_draft(state)
             try:
                 video_context = add_references(yt, video_context)
                 decision = verified_decision(
@@ -715,6 +744,9 @@ def run() -> int:
                 counts["evaluated"] += 1
             except Exception as error:
                 counts["errors"] += 1
+                # نفاد الحصة ليس عيبًا في التعليق، فلا يُحسب عليه
+                if "quota" not in str(error).lower() and "limits" not in str(error).lower():
+                    record_failure(state, comment_id)
                 print(f"Draft generation failed for a comment (id hidden): {type(error).__name__}: {str(error)[:180]}")
                 continue
 
