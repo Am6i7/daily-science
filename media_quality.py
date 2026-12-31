@@ -37,6 +37,26 @@ def _sentences(text: str) -> list[str]:
     return [part.strip() for part in re.split(r"[.!؟?؛\n]+", str(text or "")) if part.strip()]
 
 
+def ensure_hashtags(text: str, tags: list | None, arabic: bool = True, count: int = 3) -> str:
+    """يضمن وجود ثلاثة هاشتاقات للموضوع في الوصف، ويكملها من الوسوم إن نقصت."""
+    text = str(text or "").rstrip()
+    have = [h for h in re.findall(r"#(\w+)", text) if h.lower() != "shorts"]
+    seen = {h.lower() for h in have}
+    added: list[str] = []
+    for tag in tags or []:
+        if len(have) + len(added) >= count:
+            break
+        word = re.sub(r"[\u064B-\u0652\u0670\u0640]", "", str(tag))
+        word = re.sub(r"[^\w]+", "_", word).strip("_")
+        if bool(re.search(r"[\u0600-\u06FF]", word)) != arabic:
+            continue
+        if len(word) < 2 or word.lower() in seen or word.lower() == "shorts":
+            continue
+        seen.add(word.lower())
+        added.append("#" + word)
+    return f"{text}\n{' '.join(added)}" if added else text
+
+
 def _repeated_sentence_errors(groups: list[tuple[str, list[dict[str, Any]]]]) -> list[str]:
     errors: list[str] = []
     for label, scenes in groups:

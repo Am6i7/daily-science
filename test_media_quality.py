@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from media_quality import audit_media, audit_script, write_quality_report
+from media_quality import audit_media, audit_script, ensure_hashtags, write_quality_report
 
 
 def valid_payload():
@@ -58,6 +58,12 @@ def valid_payload():
 
 
 class ScriptQualityTests(unittest.TestCase):
+    def test_hashtags_are_completed_from_tags(self):
+        tags = ["البوم", "عين البوم", "owl", "طيور"]
+        self.assertEqual(ensure_hashtags("وصف", tags), "وصف\n#البوم #عين_البوم #طيور")
+        self.assertEqual(ensure_hashtags("وصف #a #b #c", tags), "وصف #a #b #c")
+        self.assertEqual(ensure_hashtags("d", tags, arabic=False), "d\n#owl")
+
     def test_top_list_needs_four_subjects_and_four_sources(self):
         payload = valid_payload()
         payload["format"] = "top_list"

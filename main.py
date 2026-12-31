@@ -1,6 +1,6 @@
 import atexit
 import shutil
-from media_quality import audit_script, audit_media, audit_thumbnail, write_quality_report, QualityGateError
+from media_quality import audit_script, audit_media, audit_thumbnail, ensure_hashtags, write_quality_report, QualityGateError
 from source_verification import verify_source_urls, format_source_records, repair_sources
 from production_schedule import youtube_status, publication_time
 from gemini_router import GeminiRouter
@@ -1547,7 +1547,7 @@ if not SHORT_FOR:
     write_quality_report(quality_results)
     if not quality_results[-1]["passed"]:
         raise QualityGateError("Long video quality gate failed: " + "; ".join(quality_results[-1]["errors"]))
-    desc = (d["description"] + chapters(d["scenes"], starts, total) + "\n\n"
+    desc = (ensure_hashtags(d["description"], d.get("tags")) + chapters(d["scenes"], starts, total) + "\n\n"
             + format_source_records(d.get("sources", [])) + "\n\nمقاطع الفيديو: " + CREDITS)
     desc_en = None
     if d.get("description_en"):
@@ -1742,13 +1742,13 @@ else:
 if sd and sd.get("scenes"):
     try:
         s_title = re.sub(r"\s*#\S+", "", sd.get("title") or d["title"]).strip()[:88] + " #Shorts"
-        s_desc = ((sd.get("description") or d["description"]) + "\n\nالفيديو الكامل: https://youtu.be/"
+        s_desc = (ensure_hashtags(sd.get("description") or d["description"], d.get("tags")) + "\n\nالفيديو الكامل: https://youtu.be/"
                   + resp["id"] + "\n\n#Shorts\n\nمقاطع الفيديو: " + CREDITS)
         s_tags = d.get("tags", [])[:10] + ["Shorts"]
         s_loc = None
         if sd.get("title_en") and sd.get("description_en"):
             s_loc = localized(s_title, s_desc, sd["title_en"].replace("#Shorts", "").strip()[:88] + " #Shorts",
-                              sd["description_en"] + "\n\nFull video: https://youtu.be/" + resp["id"]
+                              ensure_hashtags(sd["description_en"], d.get("tags"), arabic=False) + "\n\nFull video: https://youtu.be/" + resp["id"]
                               + "\n\n#Shorts\n\nVideo clips: " + CREDITS)
         link = ": https://youtu.be/" + resp["id"] + "\n\n#Shorts\n\n"
         s_loc = add_langs(s_loc, s_title, s_desc, sd,
