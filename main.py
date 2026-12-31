@@ -279,7 +279,7 @@ def repair(draft, model, avoid_source_urls=None):
         a = audit_script(x, expected_format=EXPECTED_FORMAT)
         n = a["metrics"]["longWordCount"]
         sn = a["metrics"]["shortWordCount"]
-        return (len(a["errors"]), len(a["fixable"]), max(300 - n, n - 380, 0), max(55 - sn, sn - 70, 0))
+        return (len(a["errors"]), len(a["fixable"]), max(240 - n, n - 300, 0), max(55 - sn, sn - 70, 0))
 
     best = draft
     for attempt in range(3):
@@ -290,7 +290,7 @@ def repair(draft, model, avoid_source_urls=None):
         print("script repair", attempt + 1, "|", " | ".join(problems)[:300])
         ask = ("أصلح سيناريو الفيديو التالي (JSON) ليحقق الشروط. المشاكل الحالية:\n- "
                + "\n- ".join(problems)
-               + "\nالشروط: الفيديو الطويل من 8 إلى 10 مشاهد ومجموع سرده من 320 إلى 360 كلمة (نحو 36 كلمة لكل مشهد)، "
+               + "\nالشروط: الفيديو الطويل من 8 إلى 10 مشاهد ومجموع سرده من 255 إلى 285 كلمة (نحو 30 كلمة لكل مشهد)، "
                  "والـShort أربعة مشاهد من 55 إلى 70 كلمة، وأول جملة منطوقة فيه 4–6 كلمات، وآخر جملة سؤال يدعو للتعليق. نص صورة كل فيديو من كلمتين إلى 3 كلمات ولا يكرر العنوان. إن كان السرد قصيرًا فأضف شرحًا ومعلومات ثابتة علميًا، "
                  "لا حشوًا ولا تكرارًا. أبقِ التشكيل الكامل وكل الحقول. أخرج JSON فقط بالشكل نفسه.\n\n"
                + json.dumps(best, ensure_ascii=False))
@@ -371,10 +371,10 @@ for draft_no in range(3):
         REVIEW = REVIEW.replace("top_list", EXPECTED_FORMAT, 1)
         print("top_list rejected twice, falling back to", EXPECTED_FORMAT)
     draft, m = write_script(unavailable_source_urls)
-    d = grow_short(
+    d = safe_fixes(grow_short(
         repair(review(draft, m, unavailable_source_urls), m, unavailable_source_urls),
         m,
-    )
+    ))
     result = audit_script(d, expected_format=EXPECTED_FORMAT)
 
     # لا نسمح للمراجعة أو الإصلاح بإعادة إدراج رابط سبق أن حُجب.

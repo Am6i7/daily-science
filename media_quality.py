@@ -158,10 +158,10 @@ def audit_script(data: dict[str, Any], expected_format: str | None = None) -> di
         errors.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")
     elif not 8 <= len(scenes) <= 10:
         fixable.append(f"عدد مشاهد الفيديو الطويل يجب أن يكون 8–10؛ الحالي {len(scenes)}")
-    if long_words < 180 or long_words > 500:
+    if long_words < 150 or long_words > 500:
         errors.append(f"عدد كلمات الفيديو الطويل خارج النطاق القابل للإصلاح؛ الحالي {long_words}")
-    elif not 300 <= long_words <= 380:
-        fixable.append(f"عدد كلمات سرد الفيديو الطويل يجب أن يكون 300–380؛ الحالي {long_words}")
+    elif not 240 <= long_words <= 300:
+        fixable.append(f"عدد كلمات سرد الفيديو الطويل يجب أن يكون 240–300؛ الحالي {long_words}")
 
     source_records = data.get("sources") or []
     errors.extend(validate_source_records(source_records))

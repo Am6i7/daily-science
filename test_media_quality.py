@@ -8,7 +8,7 @@ from media_quality import audit_media, audit_script, write_quality_report
 
 def valid_payload():
     long_scenes = []
-    for i in range(9):
+    for i in range(8):
         line = " ".join(
             ["هذه", f"معلومة{i}", "توضح", "كيف", "تتغير", "الظاهرة", "عندما", f"يتحرك{i}", "النظام", "بسرعة"] * 3
             + ["وهذا", "يحدث", "بسبب", f"عامل{i}"]
@@ -76,7 +76,7 @@ class ScriptQualityTests(unittest.TestCase):
     def test_valid_script_passes_constraints(self):
         result = audit_script(valid_payload())
         self.assertTrue(result["passed"], result["errors"])
-        self.assertEqual(result["metrics"]["longWordCount"], 306)
+        self.assertEqual(result["metrics"]["longWordCount"], 272)
         self.assertEqual(result["metrics"]["shortWordCount"], 60)
 
     def test_short_with_wrong_word_count_is_blocked(self):
